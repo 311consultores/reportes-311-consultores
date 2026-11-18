@@ -301,3 +301,6 @@ aplicarE17(secciones, "admin");
 
 import { aplicarE20 } from "./contenido-e20.mjs";
 aplicarE20(secciones, "admin");
+
+import { aplicarE21 } from "./contenido-e21.mjs";
+aplicarE21(secciones, "admin");

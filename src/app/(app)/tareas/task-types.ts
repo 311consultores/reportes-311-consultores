@@ -30,6 +30,10 @@ export type TaskCard = {
   subtasks: { id: string; title: string; assigneeId: string | null; assigneeName: string | null; dueAt: string | null; done: boolean; doneAt: string | null; doneByName: string | null; reviewSlideId: string | null }[];
   reviewId: string | null; // tarea de ajustes de una revisión de parrilla
   acceptedAt: string | null;
+  // Frase fija de la tarea (consejo, noticia o chiste); vacía hasta que se abre por primera vez
+  tipKind: string | null;
+  tipText: string | null;
+  tipUrl: string | null;
   surprise: boolean;
   surpriseOpened: boolean;
   acceptNote: string | null;

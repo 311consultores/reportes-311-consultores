@@ -20,6 +20,11 @@ export type ChatMessage = {
   gifUrl: string | null;
   createdAt: string;
   attachments: { id: string; key: string; type: string; name: string; size: number }[];
+  /** Los comentarios nuevos se pueden marcar «listo» (los anteriores al Evolutivo 21 no). */
+  markable: boolean;
+  doneAt: string | null;
+  doneById: string | null;
+  doneByName: string | null;
 };
 
 const isOps = (u: CurrentUser) => isTaskManager(u.role);
@@ -43,10 +48,43 @@ export async function getTaskMessages(taskId: string): Promise<ChatMessage[]> {
     orderBy: { createdAt: "asc" },
     include: { user: { select: { name: true, photoUrl: true } }, attachments: { orderBy: { createdAt: "asc" } } },
   });
+  // Quién marcó cada comentario como listo (solo hay que buscar los nombres de esas personas)
+  const doneIds = [...new Set(rows.map((m) => m.doneById).filter((x): x is string => !!x))];
+  const doneNames = new Map((doneIds.length ? await prisma.user.findMany({ where: { id: { in: doneIds } }, select: { id: true, name: true } }) : []).map((u) => [u.id, u.name]));
   return rows.map((m) => ({
     id: m.id, userId: m.userId, userName: m.user.name, photoUrl: m.user.photoUrl, bodyHtml: m.bodyHtml, gifUrl: m.gifUrl, createdAt: m.createdAt.toISOString(),
     attachments: m.attachments.map((a) => ({ id: a.id, key: a.key, type: a.type, name: a.name, size: a.size })),
+    markable: m.markable, doneAt: m.doneAt?.toISOString() ?? null, doneById: m.doneById, doneByName: m.doneById ? doneNames.get(m.doneById) ?? null : null,
   }));
+}
+
+/**
+ * Marca un comentario como «listo» (o deshace la marca). Lo puede hacer cualquier persona de la tarea que NO escribió el comentario;
+ * solo quien lo marcó puede deshacerlo. Al marcarlo se avisa al autor por la campanita y la notificación del navegador (sin correo).
+ */
+export async function setMessageDone(messageId: string, done: boolean): Promise<{ error?: string; ok?: boolean }> {
+  const user = await requireUser(STAFF_ROLES);
+  const msg = await prisma.taskMessage.findUnique({ where: { id: messageId } });
+  if (!msg) return { error: "El comentario no existe" };
+  const task = await taskFor(user, msg.taskId);
+  if (!task) return { error: "La tarea no existe" };
+  if (!msg.markable) return { error: "Este comentario es anterior a la función y no se puede marcar" };
+  if (msg.userId === user.id) return { error: "No puedes marcar como listo tu propio comentario" };
+
+  if (done) {
+    // Solo se marca si aún no estaba marcado (dos personas a la vez: gana la primera)
+    const r = await prisma.taskMessage.updateMany({ where: { id: messageId, doneAt: null }, data: { doneAt: new Date(), doneById: user.id } });
+    if (!r.count) return { error: "Este comentario ya estaba marcado como listo" };
+    const text = htmlToText(msg.bodyHtml);
+    await notifyUsers([msg.userId], {
+      actorId: user.id, kind: "TASK_MESSAGE", title: `✔ ${user.name} marcó como listo tu comentario en «${task.title}»`,
+      body: text ? text.slice(0, 200) : null, link: `/tareas?tarea=${task.id}`,
+    });
+  } else {
+    if (msg.doneById !== user.id) return { error: "Solo quien lo marcó como listo puede deshacerlo" };
+    await prisma.taskMessage.update({ where: { id: messageId }, data: { doneAt: null, doneById: null } });
+  }
+  return { ok: true };
 }
 
 /**
@@ -66,7 +104,7 @@ export async function sendTaskMessage(input: { taskId: string; bodyHtml: string;
   if (!text && !gifUrl && atts.length === 0) return { error: "Escribe un mensaje, o agrega un GIF o un archivo" };
 
   const recent = await prisma.taskMessage.findFirst({ where: { taskId: task.id, userId: user.id, createdAt: { gt: new Date(Date.now() - 5 * 60_000) } }, select: { id: true } });
-  const msg = await prisma.taskMessage.create({ data: { taskId: task.id, userId: user.id, bodyHtml: body, gifUrl } });
+  const msg = await prisma.taskMessage.create({ data: { taskId: task.id, userId: user.id, bodyHtml: body, gifUrl, markable: true } });
   if (atts.length) await prisma.taskAttachment.updateMany({ where: { id: { in: atts.map((a) => a.id) } }, data: { messageId: msg.id } });
 
   // Avisos a la otra parte

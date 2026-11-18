@@ -1,0 +1,112 @@
+/**
+ * Frases de cada tarea (Evolutivo 21). Hay tres categorías; a cada tarea le toca una la primera vez que se abre y ya no cambia:
+ *  - CONSEJO: consejos para reducir el estrés en el trabajo (aquí abajo).
+ *  - CHISTE: chistes «godínez», aptos para el trabajo (aquí abajo).
+ *  - NOTICIA: noticias reales de diseño, IA y tecnología, leídas de internet (ver tech-news.ts).
+ */
+export type TipKind = "CONSEJO" | "NOTICIA" | "CHISTE";
+
+export const TIP_LABEL: Record<TipKind, string> = {
+  CONSEJO: "💆 Consejo anti-estrés",
+  NOTICIA: "📰 Noticia de diseño, IA y tecnología",
+  CHISTE: "😂 Chiste godínez",
+};
+
+export const isTipKind = (v: unknown): v is TipKind => v === "CONSEJO" || v === "NOTICIA" || v === "CHISTE";
+
+export const STRESS_TIPS: string[] = [
+  "Respira profundo: inhala 4 segundos, sostén 4 y exhala 6. Repítelo tres veces antes de empezar esta tarea.",
+  "Divide la tarea en pasos pequeños. Un pendiente enorme asusta; cinco pasitos, no.",
+  "Haz primero lo más difícil mientras tienes energía; lo demás se siente ligero.",
+  "Cada 50 minutos, levántate 5: estira el cuello, los hombros y las muñecas.",
+  "Toma agua. Muchas veces el cansancio es sed disfrazada.",
+  "Una cosa a la vez: abrir veinte pestañas no te hace más rápido, solo más cansado.",
+  "Si algo te toma menos de dos minutos, hazlo ya y quítatelo de la cabeza.",
+  "Apaga las notificaciones durante 25 minutos y trabaja en bloque. Luego te premias con un descanso.",
+  "Escribe lo que te preocupa en una lista. Lo que está en papel deja de dar vueltas en tu cabeza.",
+  "Pedir ayuda a tiempo no es debilidad: es la forma más rápida de entregar bien.",
+  "Mira por la ventana a lo lejos durante 20 segundos cada 20 minutos. Tus ojos lo agradecen.",
+  "Tu postura importa: pies en el piso, espalda recta y pantalla a la altura de los ojos.",
+  "No contestes un mensaje que te enojó al instante. Respira, espera diez minutos y luego responde.",
+  "Define tu «suficientemente bien»: la perfección sin fecha de entrega es solo otra forma de estrés.",
+  "Termina el día anotando las tres cosas que harás mañana. Dormirás con la cabeza más tranquila.",
+  "Camina cinco minutos después de comer. Baja el sueño y sube el ánimo.",
+  "Habla de los problemas cuando son pequeños; nadie se estresa por lo que ya se resolvió a tiempo.",
+  "Escucha tu música favorita mientras haces tareas repetitivas: el tiempo pasa más rápido.",
+  "Come algo de verdad a media mañana. Con hambre todo se siente más urgente de lo que es.",
+  "Si una tarea te bloquea, cámbiate a otra 15 minutos. Volverás con ideas nuevas.",
+  "Aprende a decir «lo tengo para el jueves» en lugar de «sí, para hoy» cuando no es posible.",
+  "Ordena tu escritorio y tu escritorio digital. Menos desorden afuera, menos ruido adentro.",
+  "Un minuto de silencio entre una junta y otra también cuenta como productividad.",
+  "Celebra lo terminado, no solo lo pendiente: marca las tareas listas y míralas crecer.",
+  "Duerme tus horas. Ninguna entrega vale más que una noche de descanso.",
+  "Aflójale a la mandíbula y a los hombros: probablemente los traes apretados ahora mismo.",
+  "Usa una lista corta para hoy (máximo cinco cosas). Una lista de cincuenta solo estresa.",
+  "Antes de empezar, pregúntate: «¿qué es lo mínimo que haría esta tarea un éxito?».",
+  "Agradece a alguien del equipo hoy. Un buen ambiente baja el estrés de todos.",
+  "Si te sientes abrumado, escribe el siguiente paso físico más pequeño y haz solo ese.",
+  "Separa el trabajo del descanso: al terminar la jornada, cierra la laptop y cambia de espacio.",
+  "No te compares con la bandeja de entrada de nadie más. Cada quien tiene su propio ritmo.",
+  "Haz una pausa sin pantalla: mira un árbol, una planta o el cielo por un momento.",
+  "Pide las cosas con claridad: «necesito esto, para este día». Evita malentendidos y retrabajo.",
+  "Cuando te equivoques, corrige, aprende y sigue. Castigarte no entrega la tarea más rápido.",
+  "Ten a la mano una botella de agua y un snack saludable. Tu humor te lo va a agradecer.",
+  "Programa tus tareas más pesadas en tus horas de mayor energía, no cuando ya estás agotado.",
+  "Reírte un rato con tu equipo es medicina barata: cinco minutos de risa valen una hora de tensión.",
+  "Mueve el cuerpo antes de una tarea difícil: unas sentadillas o subir escaleras activan la mente.",
+  "Pon un límite a las reuniones de «solo cinco minutos»: si tardan más, agenda otra con objetivo claro.",
+  "Respeta tu hora de salida de vez en cuando. Descansar bien es parte de hacer bien el trabajo.",
+  "Haz una cosa amable por ti hoy: un café rico, una canción, una caminata. Lo mereces.",
+  "Si no puedes con todo, prioriza: lo urgente, lo importante y lo que puede esperar. Lo demás, mañana.",
+];
+
+export const GODINEZ_JOKES: string[] = [
+  "—¿Por qué los godínez aman la quincena? —Porque es la única «fecha de entrega» que sí llega a tiempo.",
+  "«Ahorita lo mando» es el nombre técnico de un archivo que saldrá mañana.",
+  "Mi jefe dijo que tendríamos «flexibilidad de horario»: entro flexible a las 9 y salgo flexible a las 8 de la noche.",
+  "El godínez no dice «no puedo»; dice «lo reviso y te aviso», que es lo mismo pero con más suspenso.",
+  "En esta oficina todos somos «equipo»… hasta que hay que cargar con el pendiente de alguien más.",
+  "Cuando alguien dice «tengo una pregunta rápida», prepárate: la respuesta nunca es rápida.",
+  "El mejor ejercicio del godínez: ir a la impresora cuando suena que alguien más ya la descompuso.",
+  "«Quedo atento» significa «ya no me escribas, ya vi tu correo».",
+  "La oficina tiene tres misterios: quién rellena la cafetera, quién se llevó mi taza y por qué siempre es lunes.",
+  "Si el viernes dices «lo hago el lunes», el lunes dirá «ya lo hice el viernes». Ya mejor hazlo.",
+  "Un godínez de corazón sabe que «reenviar el correo» cuenta como actividad física.",
+  "No es que llegue tarde, es que mi cuerpo hace «home office» antes de que mi laptop.",
+  "El Excel es como un buen amigo: nunca te dice que te equivocaste hasta que ya mandaste el reporte.",
+  "«Les comparto mi pantalla» es el momento en que todos ven mis 47 pestañas abiertas.",
+  "En la junta de las 9 el micrófono estaba en mute; en la de las 10, el que estaba en mute era yo, hablando 5 minutos.",
+  "Mi nivel de productividad depende de dos cosas: el café y que no me pregunten «¿ya viste mi correo?».",
+  "Cada quincena es una pequeña Navidad… que dura hasta el día 18.",
+  "El godínez multitarea no existe: existe el que tiene doce pendientes y mira por la ventana para pensar en cuál empezar.",
+  "«Lo dejamos para la siguiente junta» es el idioma oficial del pendiente eterno.",
+  "Mi escritorio tiene tres capas: la de arriba es orden, la de abajo es historia.",
+  "Si el WiFi falla, no es mi culpa. Si el WiFi funciona, tampoco es mi mérito, pero acepto las felicitaciones.",
+  "«Favor de confirmar de recibido» es el equivalente laboral de «ya te vi, no me ignores».",
+  "Los godínez tenemos superpoderes: sobrevivir a una junta de dos horas que pudo ser un correo de dos líneas.",
+  "Hoy me dijeron que soy «proactivo». Creo que es porque contesté un correo antes de terminarme el café.",
+  "El archivo se llama «Versión final», «Versión final 2» y «Versión final ahora sí». Ninguna es la final.",
+  "En el home office aprendí algo valioso: la calidad de mi presentación depende de qué tan lejos pongo la cámara.",
+  "Mi mejor idea siempre llega justo después de que termina la junta.",
+  "No hay mejor sensación laboral que cerrar un pendiente que llevabas arrastrando desde hace tres semanas.",
+  "El godínez sabe que «te lo paso en limpio» significa «lo voy a hacer desde cero».",
+  "Mi contraseña del trabajo tiene mayúscula, número y símbolo, y aun así se me olvida cada lunes.",
+  "Si tu jefe dice «cuando tengas un tiempito», revisa tu agenda: ese tiempito es para ayer.",
+  "El verdadero trabajo en equipo es cuando alguien pregunta «¿quién tiene el link?» y cinco personas responden al mismo tiempo.",
+  "La cafetera de la oficina es como el semáforo del humor: cuando está vacía, todos tenemos cara de rojo.",
+  "Mi calendario está tan lleno de juntas que ya tengo una junta para planear las juntas.",
+  "Un godínez nunca dice «tengo sueño». Dice «estoy procesando información en segundo plano».",
+  "El que inventó el «responder a todos» nunca imaginó el daño que haría a la humanidad.",
+  "Mi presupuesto es como el WiFi del café: aparece, desaparece y nunca alcanza para todos.",
+  "«Les mando un resumen de lo que platicamos» = «dejo constancia de que yo sí dije que sí».",
+  "Hoy llegué temprano, saludé a todos y hasta sonreí. Todavía no sé quién soy.",
+  "Un buen godínez sabe cuál es el micro-ondas más rápido y no lo comparte con nadie.",
+  "Entre «ya casi acabo» y «ya acabé» pasa exactamente el mismo tiempo que entre «5 minutos» y «una hora».",
+  "Mi jefe me pidió que «piense fuera de la caja». Llevo tres días pensando… y sigo dentro de la sala de juntas.",
+  "Un lunes sin café es como un Excel sin fórmulas: se ve bonito, pero no hace nada.",
+  "El día que la impresora funcione a la primera, ese día sabré que el universo está de mi lado.",
+  "Soy tan puntual que siempre llego a tiempo a la junta anterior.",
+];
+
+/** Una al azar de una lista. */
+export const pickRandom = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];

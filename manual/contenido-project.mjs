@@ -258,3 +258,6 @@ aplicarE17(secciones, "project");
 
 import { aplicarE20 } from "./contenido-e20.mjs";
 aplicarE20(secciones, "project");
+
+import { aplicarE21 } from "./contenido-e21.mjs";
+aplicarE21(secciones, "project");

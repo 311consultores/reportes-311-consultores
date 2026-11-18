@@ -13,7 +13,8 @@ import { useDialogs } from "@/components/dialogs";
 import { ConsultantPicker, type TeamOption } from "@/components/consultant-picker";
 import { isPublishedIso } from "@/lib/task-schedule";
 import { taskAssignMessage } from "@/lib/whatsapp";
-import { randomTaskPhrase } from "@/lib/task-phrases";
+import { assignTaskTip, type TaskTip } from "@/app/actions/task-tip";
+import { isTipKind, TIP_LABEL } from "@/lib/task-tips";
 import { BOARD_ORDER_OPS, canMove, EVENT_LABEL, formatMx, remainingText, STATUS_INFO, STATUS_ORDER } from "@/lib/tasks-shared";
 import { cn } from "@/lib/utils";
 import { addTaskAssignees, removeTaskAssignee, toggleSubtask } from "@/app/actions/tasks";
@@ -31,7 +32,15 @@ export function TaskDetail({ task, notes = [], team = [], role, meId, onMove, on
 }) {
   const router = useRouter();
   const [now, setNow] = useState(() => new Date());
-  const [phrase] = useState(() => randomTaskPhrase()); // cambia cada vez que se abre la ventana
+  // Frase de la tarea: se asigna una sola vez (la primera vez que se abre) y ya no cambia
+  const [tip, setTip] = useState<TaskTip | null>(() => (isTipKind(task.tipKind) && task.tipText ? { kind: task.tipKind, text: task.tipText, url: task.tipUrl } : null));
+  useEffect(() => {
+    if (tip) return;
+    let alive = true;
+    void assignTaskTip(task.id).then((t) => { if (alive && t) setTip(t); }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task.id]);
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(t);
@@ -264,7 +273,16 @@ export function TaskDetail({ task, notes = [], team = [], role, meId, onMove, on
             {copied ? <><Check size={15} /> ¡Mensaje copiado!</> : <><MessageCircle size={15} /> Copiar tarea para WhatsApp</>}
           </button>
         )}
-        <p className="rounded-xl bg-[#FF9500]/10 px-3 py-2 text-[13px] italic text-[#B25E00] dark:text-[#FFB340]">“{phrase}”</p>
+        {tip && (
+          <div className="space-y-1 rounded-xl bg-[#FF9500]/10 px-3 py-2 text-[13px] text-[#B25E00] dark:text-[#FFB340]">
+            <p className="text-[11px] font-bold uppercase tracking-wide">{TIP_LABEL[tip.kind]}</p>
+            {tip.kind === "NOTICIA" && tip.url ? (
+              <a href={tip.url} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-2 hover:underline">{tip.text} ↗</a>
+            ) : (
+              <p className="italic">“{tip.text}”</p>
+            )}
+          </div>
+        )}
 
         <div>
           <p className="mb-1 text-xs text-zinc-500">Recursos</p>
@@ -274,8 +292,8 @@ export function TaskDetail({ task, notes = [], team = [], role, meId, onMove, on
             <ul className="space-y-1">
               {task.resources.map((r) => (
                 <li key={r.id}>
-                  <a href={r.url} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1 break-all">
-                    <ExternalLink size={13} className="shrink-0" /> {r.title}
+                  <a href={r.url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-[#007AFF]/10 px-3 py-1 text-sm font-semibold text-[#0058C7] transition-all duration-200 ease-out hover:bg-[#007AFF]/20 active:scale-[0.98] dark:text-[#64A8FF]">
+                    <ExternalLink size={13} className="shrink-0" /> <span className="break-all">{r.title}</span>
                   </a>
                 </li>
               ))}

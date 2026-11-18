@@ -690,6 +690,10 @@ model Task {
   waitDays          Int? // plazo para entregar, contado desde la aprobación de la anterior
   waitHours         Int?
   activatedAt       DateTime? // cuándo se activó (la anterior se aprobó o se eliminó)
+  // Frase de la tarea (Evolutivo 21): se asigna una sola vez, la primera vez que se abre, y ya no cambia
+  tipKind           String?          @db.VarChar(10) // CONSEJO | NOTICIA | CHISTE
+  tipText           String?          @db.VarChar(400)
+  tipUrl            String?          @db.VarChar(600) // enlace de la nota (solo en NOTICIA)
 
   @@index([status])
   @@index([dueAt])
@@ -804,6 +808,9 @@ model TaskMessage {
   bodyHtml    String           @db.Text
   gifUrl      String?          @db.VarChar(1000)
   createdAt   DateTime         @default(now())
+  markable    Boolean          @default(false) // Evolutivo 21: los comentarios nuevos se pueden «marcar como listo»; los anteriores no
+  doneAt      DateTime?
+  doneById    String?          @db.VarChar(191)
   attachments TaskAttachment[]
 
   @@index([taskId])

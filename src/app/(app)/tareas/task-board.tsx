@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronsDownUp, ChevronsUpDown, Clock, Gift, History, KanbanSquare, Lock, Plus, Search, Wand2, X } from "lucide-react";
+import { CalendarDays, ChevronsDownUp, ChevronsLeft, ChevronsUpDown, Clock, Gift, History, KanbanSquare, Lock, Plus, Search, Wand2, X } from "lucide-react";
 import type { Role, TaskStatus } from "@prisma/client";
 import { clearFinished, moveTask, openSurprise, rescheduleTask } from "@/app/actions/tasks";
 import { getTaskCard, searchTasks, type TaskHit } from "@/app/actions/task-search";
@@ -25,6 +25,7 @@ import { waitLabel } from "@/lib/task-wait";
 import type { AreaOption, ChainFrom, TaskCard, TaskPrefill } from "./task-types";
 
 const COLLAPSED_KEY = "tareas_tarjetas_contraidas";
+const DRAFTS_OPEN_KEY = "tareas_borradores_abiertos";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -60,6 +61,17 @@ export function TaskBoard({ tasks, role, meId, clients, team, areas, openId, his
       if (raw) setCollapsed(JSON.parse(raw) as Record<string, boolean>);
     } catch { /* sin almacenamiento: las tarjetas simplemente inician abiertas */ }
   }, []);
+  // Columna BORRADORES: plegada por defecto (franja angosta con el título en vertical); el navegador recuerda si se desplegó
+  const [draftsOpen, setDraftsOpen] = useState(false);
+  useEffect(() => {
+    try { setDraftsOpen(localStorage.getItem(DRAFTS_OPEN_KEY) === "1"); } catch { /* sin almacenamiento: queda plegada */ }
+  }, []);
+  function toggleDrafts() {
+    setDraftsOpen((o) => {
+      try { localStorage.setItem(DRAFTS_OPEN_KEY, o ? "0" : "1"); } catch { /* ignorar */ }
+      return !o;
+    });
+  }
   function toggleCollapsed(id: string) {
     setCollapsed((c) => {
       const next = { ...c };
@@ -239,24 +251,56 @@ export function TaskBoard({ tasks, role, meId, clients, team, areas, openId, his
       ) : mode === "calendario" ? (
         <TaskCalendar tasks={list} birthdays={birthdays} initialMode={calMode} initialBirthdays={showBirthdays} canDrag={isOps} onOpen={(id) => { const t = byId(id); if (t) setView(viewFor(t)); }} onReschedule={reschedule} />
       ) : (
-        <div className={cn("grid gap-4 md:grid-cols-2", isOps ? "xl:grid-cols-5" : "xl:grid-cols-4")}>
+        // El tablero usa casi todo el ancho de la pantalla (se compensan los márgenes de la página) y las columnas van a 5 px una de otra
+        <div className="-mx-2 lg:-mx-8">
+        <div
+          className="grid gap-[5px] md:grid-cols-2 xl:[grid-template-columns:var(--board-cols)]"
+          style={{ "--board-cols": isOps ? (draftsOpen ? "repeat(5,minmax(0,1fr))" : "3.25rem repeat(4,minmax(0,1fr))") : "repeat(4,minmax(0,1fr))" } as React.CSSProperties}
+        >
           {(isOps ? BOARD_ORDER_OPS : STATUS_ORDER).map((s) => {
             const info = STATUS_INFO[s];
             const items = list.filter((t) => t.status === s);
             const droppable = dragId ? (() => { const t = byId(dragId); return !!t && !t.waiting && canMove(role, isMine(t), t.status, s); })() : false;
+            const dropHandlers = {
+              onDragOver: (e: React.DragEvent) => { if (droppable) { e.preventDefault(); setHover(s); } },
+              onDragLeave: () => setHover((h) => (h === s ? undefined : h)),
+              onDrop: (e: React.DragEvent) => { e.preventDefault(); setHover(undefined); const id = e.dataTransfer.getData("text/plain") || dragId; setDragId(undefined); if (id) move(id, s); },
+            };
+            // BORRADORES plegada: franja angosta con el título en vertical y un círculo azul con el número de borradores
+            if (s === "BORRADOR" && !draftsOpen) {
+              return (
+                <section
+                  key={s}
+                  aria-label={`${info.label}: ${items.length}`}
+                  {...dropHandlers}
+                  onClick={toggleDrafts}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleDrafts(); } }}
+                  role="button"
+                  tabIndex={0}
+                  title="Desplegar borradores"
+                  className={cn("flex cursor-pointer items-center gap-2.5 rounded-3xl bg-black/[0.03] p-3 transition-colors duration-200 hover:bg-black/[0.06] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] md:col-span-2 xl:col-span-1 xl:min-h-[14rem] xl:flex-col xl:justify-start xl:px-1 xl:py-3", hover === s && "bg-[#007AFF]/10 ring-2 ring-[#007AFF]/40")}
+                >
+                  <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[#007AFF] px-1.5 text-xs font-bold text-white">{items.length}</span>
+                  <h2 className="text-sm font-bold tracking-wide xl:[writing-mode:vertical-rl]">{info.emoji} {info.label}</h2>
+                </section>
+              );
+            }
             return (
               <section
                 key={s}
                 aria-label={info.label}
-                onDragOver={(e) => { if (droppable) { e.preventDefault(); setHover(s); } }}
-                onDragLeave={() => setHover((h) => (h === s ? undefined : h))}
-                onDrop={(e) => { e.preventDefault(); setHover(undefined); const id = e.dataTransfer.getData("text/plain") || dragId; setDragId(undefined); if (id) move(id, s); }}
+                {...dropHandlers}
                 className={cn("flex min-h-[14rem] flex-col gap-3 rounded-3xl bg-black/[0.03] p-3 transition-colors duration-200 dark:bg-white/[0.04]", hover === s && "bg-[#007AFF]/10 ring-2 ring-[#007AFF]/40")}
               >
                 <header className="flex items-center justify-between gap-2 px-1">
                   <h2 className="text-sm font-bold tracking-wide" title={info.hint}>{info.emoji} {info.label}</h2>
                   <span className="flex items-center gap-1.5">
                     <span className="rounded-full px-2 py-0.5 text-xs font-semibold text-white" style={{ backgroundColor: info.dot }}>{items.length}</span>
+                    {s === "BORRADOR" && (
+                      <button type="button" onClick={toggleDrafts} aria-label="Plegar borradores" title="Plegar borradores" className="inline-flex h-6 w-6 items-center justify-center rounded-full text-zinc-500 transition-all duration-200 ease-out hover:bg-black/5 active:scale-95 dark:hover:bg-white/10">
+                        <ChevronsLeft size={15} />
+                      </button>
+                    )}
                     {isOps && QUICK_ADD.includes(s) && (
                       <button type="button" onClick={() => setView({ kind: "new", status: s })} aria-label={`Nueva tarea en ${info.label}`} title={`Nueva tarea en ${info.label}`} className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white text-zinc-700 shadow-sm transition-all duration-200 ease-out hover:bg-[#007AFF] hover:text-white active:scale-95 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-[#007AFF]">
                         <Plus size={14} />
@@ -339,6 +383,7 @@ export function TaskBoard({ tasks, role, meId, clients, team, areas, openId, his
               </section>
             );
           })}
+        </div>
         </div>
       )}
 

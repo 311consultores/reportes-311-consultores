@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import { FileText, ImageIcon, Paperclip, Send, Smile, X } from "lucide-react";
-import { getTaskMessages, sendTaskMessage, type ChatMessage } from "@/app/actions/task-chat";
+import { Check, FileText, ImageIcon, Paperclip, Send, Smile, X } from "lucide-react";
+import { getTaskMessages, sendTaskMessage, setMessageDone, type ChatMessage } from "@/app/actions/task-chat";
 import { Avatar } from "@/components/avatar";
 import { RichTextEditor } from "@/components/rich-text";
 import { EMOJI_GROUPS } from "@/lib/emojis";
@@ -50,6 +50,14 @@ export function TaskChat({ taskId, meId }: { taskId: string; meId: string }) {
       end.current?.scrollIntoView({ block: "nearest" });
     }
   }, [messages]);
+
+  /** «Marcar como listo» (o deshacer): se refleja de inmediato y luego se confirma con el servidor. */
+  async function toggleDone(m: ChatMessage, done: boolean) {
+    setError(undefined);
+    const r = await setMessageDone(m.id, done);
+    if (r.error) setError(r.error);
+    await refresh();
+  }
 
   async function upload(original: File) {
     setError(undefined);
@@ -125,6 +133,20 @@ export function TaskChat({ taskId, meId }: { taskId: string; meId: string }) {
                     </a>
                   );
                 })}
+                {m.markable && (
+                  m.doneAt ? (
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#34C759]/15 px-2.5 py-1 text-xs font-semibold text-[#1E7B3A] dark:text-[#6EE7A0]">
+                        <Check size={13} /> Listo por {m.doneByName ?? "alguien"} · {formatMx(m.doneAt)}
+                      </span>
+                      {m.doneById === meId && <button type="button" onClick={() => toggleDone(m, false)} className="text-xs font-medium text-zinc-500 underline-offset-2 hover:underline">Deshacer</button>}
+                    </p>
+                  ) : !mine && (
+                    <button type="button" onClick={() => toggleDone(m, true)} className="inline-flex items-center gap-1 rounded-full bg-[#007AFF]/10 px-2.5 py-1 text-xs font-semibold text-[#0058C7] transition-all duration-200 ease-out hover:bg-[#007AFF]/20 active:scale-[0.98] dark:text-[#64A8FF]">
+                      <Check size={13} /> Marcar como listo
+                    </button>
+                  )
+                )}
               </div>
             </div>
           );
