@@ -19,7 +19,7 @@ export const BOXES: BoxInfo[] = [
 ];
 
 /** Cajas que aceptan un ingreso directo (suma directo a la caja, sin pasar por el reparto de un cobro). */
-export const DIRECT_INCOME_BOXES: Box[] = ["AHORRO", "NAVIDAD", "GASTOS", "UTILIDAD", "IMPUESTOS"];
+export const DIRECT_INCOME_BOXES: Box[] = ["NOMINA", "AHORRO", "NAVIDAD", "GASTOS", "UTILIDAD", "IMPUESTOS", "MARKETING", "GANANCIA_INTERNA"];
 export const acceptsDirectIncome = (b: Box) => DIRECT_INCOME_BOXES.includes(b);
 
 export const boxLabel = (b: Box) => BOXES.find((x) => x.value === b)?.label ?? b;

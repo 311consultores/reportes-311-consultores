@@ -4,7 +4,8 @@ import { addDaysIso, centsToDecimal, dateOnly, decimalToCents, isoDate, todayMx 
 /** Primer pago de nómina del sistema: sábado 7 de noviembre de 2026 (semana 45). Las semanas anteriores no se crean. */
 export const FIRST_PAY_DATE = "2026-11-07";
 
-export type BreakdownRow = { userId: string; name: string; cents: number };
+export * from "@/lib/payroll-shared";
+import type { BreakdownRow } from "@/lib/payroll-shared";
 
 /** Semana ISO (lunes a domingo) de una fecha AAAA-MM-DD. */
 export function isoWeekOf(iso: string): { year: number; week: number } {

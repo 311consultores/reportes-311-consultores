@@ -1147,6 +1147,7 @@ model PayrollWeek {
   voidReason     String?   @db.VarChar(300) // motivo de la última anulación
   reminderSentAt DateTime?
   edited         Boolean   @default(false) // Evolutivo 20: editada a mano; ya no se reescribe con los sueldos vigentes
+  pendingLog     String?   @db.Text // Evolutivo 22: JSON con los pagos posteriores de pendientes (para poder anularlos con la semana)
   createdAt      DateTime  @default(now())
 
   @@unique([year, week])
