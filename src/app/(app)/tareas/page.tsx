@@ -25,7 +25,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     : { ...mine, OR: [{ status: { not: "TERMINADA" } }, { hiddenAt: null, acceptedAt: { gte: cutoff } }] };
 
   const jar = await cookies();
-  const view = jar.get("tareas_vista")?.value === "calendario" ? "calendario" : "tablero";
+  const savedView = jar.get("tareas_vista")?.value;
+  const view = savedView === "calendario" ? "calendario" : savedView === "programadas" && isOps ? "programadas" : "tablero";
   const calMode = (["hoy", "3d", "7d", "15d", "mes", "lista"] as const).find((m) => m === jar.get("tareas_cal_vista")?.value) ?? "mes";
   const showBirthdays = jar.get("tareas_cumples")?.value !== "0";
   // Racha: tareas aceptadas este mes (solo el TEAM 311 la ve)
@@ -35,7 +36,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     prisma.task.findMany({
       where,
       orderBy: history ? { acceptedAt: "desc" } : { dueAt: "asc" },
-      take: history ? 200 : 500,
+      take: history ? 200 : 1000, // un lote de tareas programadas puede ser grande
       include: taskInclude,
     }),
     isOps ? prisma.client.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true, projects: { orderBy: { projectName: "asc" }, select: { id: true, projectName: true } } } }) : Promise.resolve([]),

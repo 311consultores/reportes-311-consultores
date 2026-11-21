@@ -1,3 +1,4 @@
+import { announceTasksGrouped } from "@/lib/task-notify";
 import { timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getSetting, readLogo311, setSetting } from "@/lib/branding";
@@ -46,25 +47,29 @@ export async function GET(req: Request) {
   const inline = logo ? [{ cid: "logo311", content: logo.data, contentType: logo.contentType, filename: `logo.${logo.format}` }] : undefined;
   const result = { programadas: 0, porVencer: 0, vencidasPersonas: 0, vencidasTotal: 0, resumenAdmin: false, resumenSemanal: false, recordatoriosRevision: 0, nominaAviso: 0 };
 
-  // 0) Tareas programadas que ya aparecieron: se avisa a las personas asignadas (campanita, navegador y correo)
+  // 0) Tareas programadas que ya aparecieron: se avisa a las personas asignadas (campanita, navegador y correo).
+  //    A cada persona le llega UN solo aviso aunque le aparezcan varias tareas a la vez (resumen), para no saturar correos ni hosting.
   const published = await prisma.task.findMany({
-    where: { publishAt: { not: null, lte: now }, publishNotifiedAt: null },
+    where: { status: { not: "BORRADOR" }, publishAt: { not: null, lte: now }, publishNotifiedAt: null },
     include: {
       client: { select: { companyName: true } }, project: { select: { projectName: true } }, createdBy: { select: { name: true } },
-      assignees: { include: { user: { select: { id: true, email: true, active: true } } } },
+      assignees: { select: { userId: true } },
     },
+    take: 300,
   });
-  for (const t of published) {
+  if (published.length) {
     try {
-      const people = t.assignees.map((a) => a.user).filter((u) => u.active);
-      if (people.length) {
-        await notifyUsers(people.map((u) => u.id), { actorId: t.createdById, kind: "TASK_ASSIGNED", title: `Nueva tarea: ${t.title}`, body: `${t.client.companyName} · ${t.project.projectName} — entrega ${formatMx(t.dueAt)}`, link: `/tareas?tarea=${t.id}` });
-        await sendMail({ to: people.map((u) => u.email), ...tareaAsignadaEmail({ title: t.title, clientName: t.client.companyName, projectName: t.project.projectName, due: formatMx(t.dueAt), byName: t.createdBy.name, link: `${base}/tareas?tarea=${t.id}`, withLogo: !!logo }), inline });
-      }
-      await prisma.task.update({ where: { id: t.id }, data: { publishNotifiedAt: now } });
-      result.programadas++;
+      const byCreator = new Map<string, typeof published>();
+      for (const t of published) byCreator.set(t.createdById, [...(byCreator.get(t.createdById) ?? []), t]);
+      // Un solo resumen por persona: se agrupan todas las tareas del lote, sin importar quién las creó
+      await announceTasksGrouped(
+        published.map((t) => ({ id: t.id, title: t.title, clientName: t.client.companyName, projectName: t.project.projectName, dueAt: t.dueAt, assigneeIds: t.assignees.map((a) => a.userId) })),
+        { actorId: byCreator.size === 1 ? published[0].createdById : null, byName: byCreator.size === 1 ? published[0].createdBy.name : "El equipo" },
+      );
+      await prisma.task.updateMany({ where: { id: { in: published.map((t) => t.id) } }, data: { publishNotifiedAt: now } });
+      result.programadas += published.length;
     } catch (e) {
-      console.error("[cron tareas] aviso de tarea programada:", e);
+      console.error("[cron tareas] aviso de tareas programadas:", e);
     }
   }
 

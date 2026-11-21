@@ -272,6 +272,33 @@ ${table("Por persona", p.people)}
   return { subject, text, html };
 }
 
+/** Aviso resumen: a una persona le asignaron varias tareas a la vez (carga en lote o tareas programadas que aparecen el mismo día). */
+export function tareasResumenEmail(p: { count: number; items: { title: string; clientName: string; projectName: string; due: string }[]; byName: string; link: string; withLogo: boolean }) {
+  const subject = `Tienes ${p.count} tareas nuevas`;
+  const shown = p.items.slice(0, 15);
+  const more = p.count - shown.length;
+  const text = [
+    `${p.byName} te asignó ${p.count} tareas nuevas:`,
+    "",
+    ...shown.map((i) => `• ${i.title} — ${i.clientName} / ${i.projectName} — entrega ${i.due}`),
+    ...(more > 0 ? [`… y ${more} más.`] : []),
+    "",
+    "Velas aquí:",
+    p.link,
+  ].join("\n");
+  const rows = shown
+    .map((i) => `<tr><td style="padding:6px 10px 6px 0;border-bottom:1px solid #eceef2;"><strong>${esc(i.title)}</strong><br><span style="color:#86868b;font-size:13px;">${esc(i.clientName)} · ${esc(i.projectName)}</span></td><td style="padding:6px 0;border-bottom:1px solid #eceef2;white-space:nowrap;font-size:13px;color:#4b5563;">${esc(i.due)}</td></tr>`)
+    .join("");
+  const html = shell(
+    `<p style="margin:0 0 16px;"><strong>${esc(p.byName)}</strong> te asignó <strong>${p.count} tareas nuevas</strong>:</p>
+<table style="margin:0 0 ${more > 0 ? 8 : 20}px;font-size:14px;border-collapse:collapse;width:100%;">${rows}</table>
+${more > 0 ? `<p style="margin:0 0 20px;color:#86868b;">… y ${more} más.</p>` : ""}
+<p style="margin:0 0 8px;">${button(p.link, "Ver mis tareas")}</p>`,
+    p.withLogo,
+  );
+  return { subject, text, html };
+}
+
 /** Aviso al TEAM 311: se le asignó una tarea nueva. */
 export function tareaAsignadaEmail(p: { title: string; clientName: string; projectName: string; due: string; byName: string; link: string; withLogo: boolean }) {
   const subject = `Nueva tarea para ti: ${p.title}`;

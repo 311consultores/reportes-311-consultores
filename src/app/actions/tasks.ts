@@ -377,6 +377,30 @@ export async function rescheduleTask(taskId: string, day: string): Promise<Resul
   return { ok: true, taskId };
 }
 
+/**
+ * Cambia la fecha de aparición de una tarea PROGRAMADA arrastrándola a otro día de la vista «Programadas» (Admin, Editor y PROJECT 311).
+ * Conserva la hora; la tarea debe seguir apareciendo en el futuro y antes de su fecha de entrega. No avisa a nadie (todavía no aparece).
+ */
+export async function rescheduleAppearance(taskId: string, day: string): Promise<Result> {
+  const user = await requireUser(TASK_MANAGER_ROLES);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Fecha no válida" };
+  const task = await prisma.task.findUnique({ where: { id: taskId }, select: { id: true, title: true, publishAt: true, dueAt: true, status: true } });
+  if (!task) return { error: "La tarea no existe" };
+  if (!task.publishAt || task.publishAt.getTime() <= Date.now()) return { error: "Esta tarea ya apareció: ya no está programada" };
+  const time = toMxInput(task.publishAt).slice(11, 16);
+  const next = parseMxInput(`${day}T${time}`);
+  if (!next) return { error: "Fecha no válida" };
+  if (next.getTime() === task.publishAt.getTime()) return { ok: true };
+  if (next.getTime() <= Date.now() + 60_000) return { error: "Esa hora ya pasó: elige un día posterior" };
+  if (next.getTime() >= task.dueAt.getTime()) return { error: `La tarea debe aparecer antes de su entrega (${formatMx(task.dueAt)})` };
+  await prisma.$transaction([
+    prisma.task.update({ where: { id: taskId }, data: { publishAt: next, publishNotifiedAt: null } }),
+    prisma.taskEvent.create({ data: { taskId, userId: user.id, kind: "EDITED", note: `Aparición: ${formatMx(task.publishAt)} → ${formatMx(next)}` } }),
+  ]);
+  revalidatePath("/tareas");
+  return { ok: true, taskId };
+}
+
 /** Operaciones para dejar las subtareas como llegaron del formulario: conserva (y actualiza) las existentes, crea las nuevas y borra las quitadas. */
 function subtaskOps(taskId: string, incoming: { id: string | null; title: string; assigneeId: string | null; dueAt: Date | null }[], existing: { id: string }[]) {
   const have = new Set(existing.map((e) => e.id));

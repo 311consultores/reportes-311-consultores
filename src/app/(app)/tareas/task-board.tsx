@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronsDownUp, ChevronsLeft, ChevronsUpDown, Clock, Gift, History, KanbanSquare, Lock, Plus, Search, Wand2, X } from "lucide-react";
+import { CalendarClock, CalendarDays, ChevronsDownUp, ChevronsLeft, ChevronsUpDown, Clock, Gift, History, KanbanSquare, Lock, Plus, Search, Wand2, X } from "lucide-react";
 import type { Role, TaskStatus } from "@prisma/client";
-import { clearFinished, moveTask, openSurprise, rescheduleTask } from "@/app/actions/tasks";
+import { clearFinished, moveTask, openSurprise, rescheduleAppearance, rescheduleTask } from "@/app/actions/tasks";
 import { getTaskCard, searchTasks, type TaskHit } from "@/app/actions/task-search";
 import { Avatar } from "@/components/avatar";
 import type { TeamOption } from "@/components/consultant-picker";
@@ -20,6 +20,7 @@ import { BOARD_ORDER_OPS, canMove, dueState, formatMx, QUICK_ADD, STATUS_INFO, S
 import { cn } from "@/lib/utils";
 import { TaskCalendar, type Birthday, type CalMode } from "./task-calendar";
 import { TaskDetail } from "./task-detail";
+import { ScheduledCalendar } from "./task-scheduled";
 import { TaskForm, type ClientOption } from "./task-form";
 import { waitLabel } from "@/lib/task-wait";
 import type { AreaOption, ChainFrom, TaskCard, TaskPrefill } from "./task-types";
@@ -43,7 +44,7 @@ export function TaskBoard({ tasks, role, meId, clients, team, areas, openId, his
   const viewFor = (t: TaskCard): Exclude<View, null> =>
     role === "TEAM_311" && t.status === "TERMINADA" && t.surprise && !t.surpriseOpened && t.assignees.some((a) => a.id === meId) ? { kind: "surprise", id: t.id } : { kind: "detail", id: t.id };
   const [view, setView] = useState<View>(() => { if (prefill) return { kind: "new" }; const t = tasks.find((x) => x.id === openId); return t ? viewFor(t) : null; });
-  const [mode, setMode] = useState<"tablero" | "calendario">(initialView === "calendario" ? "calendario" : "tablero");
+  const [mode, setMode] = useState<"tablero" | "calendario" | "programadas">(initialView === "calendario" ? "calendario" : initialView === "programadas" && isOps ? "programadas" : "tablero");
   const [override, setOverride] = useState<Record<string, TaskStatus>>({});
   const [prevTasks, setPrevTasks] = useState(tasks);
   const [prevOpenId, setPrevOpenId] = useState(openId);
@@ -108,6 +109,11 @@ export function TaskBoard({ tasks, role, meId, clients, team, areas, openId, his
         .filter((t) => !nq || norm([t.title, t.clientName, t.projectName, ...t.assignees.map((a) => a.name), ...t.resources.map((r) => r.title)].join(" ")).includes(nq)),
     [tasks, override, filters, nq],
   );
+  // Las tareas PROGRAMADAS (aún no aparecen para la persona asignada) no van en el tablero ni en el calendario de entregas: tienen su propia vista
+  const isScheduled = (t: TaskCard) => !!t.publishAt && new Date(t.publishAt) > now;
+  const boardList = useMemo(() => list.filter((t) => !isScheduled(t)), [list, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scheduledList = useMemo(() => list.filter((t) => isScheduled(t)), [list, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scheduledCount = tasks.filter(isScheduled).length;
   const byId = (id: string) => list.find((t) => t.id === id) ?? tasks.find((t) => t.id === id) ?? (extra?.id === id ? extra : undefined);
 
   async function openHit(h: TaskHit) {
@@ -165,9 +171,16 @@ export function TaskBoard({ tasks, role, meId, clients, team, areas, openId, his
     void from;
   }
 
-  function changeMode(m: "tablero" | "calendario") {
+  function changeMode(m: "tablero" | "calendario" | "programadas") {
     setMode(m);
     document.cookie = `tareas_vista=${m}; path=/; max-age=31536000; samesite=lax`; // se recuerda la vista elegida
+  }
+
+  async function rescheduleAppear(id: string, day: string) {
+    setMessage(undefined);
+    const r = await rescheduleAppearance(id, day);
+    if (r.error) setMessage(r.error);
+    else startRefresh(() => router.refresh());
   }
 
   async function reschedule(id: string, day: string) {
@@ -199,6 +212,7 @@ export function TaskBoard({ tasks, role, meId, clients, team, areas, openId, his
           <span className="inline-flex overflow-hidden rounded-xl border border-black/10 dark:border-white/10" role="group" aria-label="Vista">
             <button type="button" aria-pressed={mode === "tablero"} onClick={() => changeMode("tablero")} className={cn("inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium", mode === "tablero" ? "bg-[#007AFF] text-white" : "hover:bg-black/5 dark:hover:bg-white/10")}><KanbanSquare size={15} /> Tablero</button>
             <button type="button" aria-pressed={mode === "calendario"} onClick={() => changeMode("calendario")} className={cn("inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium", mode === "calendario" ? "bg-[#007AFF] text-white" : "hover:bg-black/5 dark:hover:bg-white/10")}><CalendarDays size={15} /> Calendario</button>
+            {isOps && <button type="button" aria-pressed={mode === "programadas"} onClick={() => changeMode("programadas")} className={cn("inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium", mode === "programadas" ? "bg-[#5856D6] text-white" : "hover:bg-black/5 dark:hover:bg-white/10")}><CalendarClock size={15} /> Programadas ({scheduledCount})</button>}
           </span>
         )}
         <Link href={history ? "/tareas" : "/tareas?historial=1"} className="btn-outline"><History size={16} /> {history ? "Volver al tablero" : "Historial"}</Link>
@@ -248,8 +262,10 @@ export function TaskBoard({ tasks, role, meId, clients, team, areas, openId, his
             </tbody>
           </table>
         </div>
+      ) : mode === "programadas" && isOps ? (
+        <ScheduledCalendar tasks={scheduledList} now={now} onOpen={(id) => { const t = byId(id); if (t) setView(viewFor(t)); }} onReschedule={rescheduleAppear} />
       ) : mode === "calendario" ? (
-        <TaskCalendar tasks={list} birthdays={birthdays} initialMode={calMode} initialBirthdays={showBirthdays} canDrag={isOps} onOpen={(id) => { const t = byId(id); if (t) setView(viewFor(t)); }} onReschedule={reschedule} />
+        <TaskCalendar tasks={boardList} birthdays={birthdays} initialMode={calMode} initialBirthdays={showBirthdays} canDrag={isOps} onOpen={(id) => { const t = byId(id); if (t) setView(viewFor(t)); }} onReschedule={reschedule} />
       ) : (
         // El tablero usa casi todo el ancho de la pantalla (se compensan los márgenes de la página) y las columnas van a 5 px una de otra
         <div className="-mx-2 lg:-mx-8">
@@ -259,7 +275,7 @@ export function TaskBoard({ tasks, role, meId, clients, team, areas, openId, his
         >
           {(isOps ? BOARD_ORDER_OPS : STATUS_ORDER).map((s) => {
             const info = STATUS_INFO[s];
-            const items = list.filter((t) => t.status === s);
+            const items = boardList.filter((t) => t.status === s);
             const droppable = dragId ? (() => { const t = byId(dragId); return !!t && !t.waiting && canMove(role, isMine(t), t.status, s); })() : false;
             const dropHandlers = {
               onDragOver: (e: React.DragEvent) => { if (droppable) { e.preventDefault(); setHover(s); } },
