@@ -40,7 +40,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       include: taskInclude,
     }),
     isOps ? prisma.client.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true, projects: { orderBy: { projectName: "asc" }, select: { id: true, projectName: true } } } }) : Promise.resolve([]),
-    isOps ? prisma.user.findMany({ where: { role: { in: ASSIGNABLE_ROLES }, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, photoUrl: true, role: true } }) : Promise.resolve([]),
+    isOps ? prisma.user.findMany({ where: { role: { in: ASSIGNABLE_ROLES }, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, photoUrl: true, role: true, email: true } }) : Promise.resolve([]),
     isOps ? prisma.area.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, color: true, active: true } }) : Promise.resolve([]),
   ]);
 

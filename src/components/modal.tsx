@@ -6,13 +6,14 @@ import { cn } from "@/lib/utils";
 
 /** Ventana emergente: se cierra con la X, con Escape o al hacer clic fuera. */
 export function Modal({
-  open, onClose, title, subtitle, wide, children,
+  open, onClose, title, subtitle, wide, xwide, children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   subtitle?: string;
   wide?: boolean;
+  xwide?: boolean; // ventana muy ancha (por ejemplo, vistas previas con mucha información)
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -31,7 +32,7 @@ export function Modal({
       aria-label={title}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className={cn("card glass my-auto w-full space-y-4 text-left shadow-[0_20px_60px_rgb(0,0,0,0.18)]", wide ? "max-w-3xl" : "max-w-lg")}>
+      <div className={cn("card glass my-auto w-full space-y-4 text-left shadow-[0_20px_60px_rgb(0,0,0,0.18)]", xwide ? "max-w-6xl" : wide ? "max-w-3xl" : "max-w-lg")}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="truncate text-lg font-semibold tracking-tight">{title}</h2>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, CalendarDays, ChevronsDownUp, ChevronsLeft, ChevronsUpDown, Clock, Gift, History, KanbanSquare, Lock, Plus, Search, Wand2, X } from "lucide-react";
+import { CalendarClock, CalendarDays, FileSpreadsheet, ChevronsDownUp, ChevronsLeft, ChevronsUpDown, Clock, Gift, History, KanbanSquare, Lock, Plus, Search, Wand2, X } from "lucide-react";
 import type { Role, TaskStatus } from "@prisma/client";
 import { clearFinished, moveTask, openSurprise, rescheduleAppearance, rescheduleTask } from "@/app/actions/tasks";
 import { getTaskCard, searchTasks, type TaskHit } from "@/app/actions/task-search";
@@ -20,6 +20,7 @@ import { BOARD_ORDER_OPS, canMove, dueState, formatMx, QUICK_ADD, STATUS_INFO, S
 import { cn } from "@/lib/utils";
 import { TaskCalendar, type Birthday, type CalMode } from "./task-calendar";
 import { TaskDetail } from "./task-detail";
+import { BatchImport } from "./task-batch";
 import { ScheduledCalendar } from "./task-scheduled";
 import { TaskForm, type ClientOption } from "./task-form";
 import { waitLabel } from "@/lib/task-wait";
@@ -30,7 +31,7 @@ const DRAFTS_OPEN_KEY = "tareas_borradores_abiertos";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-type View = null | { kind: "new"; status?: TaskStatus } | { kind: "edit"; id: string } | { kind: "detail"; id: string } | { kind: "accept"; id: string } | { kind: "surprise"; id: string } | { kind: "chain"; from: ChainFrom };
+type View = null | { kind: "new"; status?: TaskStatus } | { kind: "batch" } | { kind: "edit"; id: string } | { kind: "detail"; id: string } | { kind: "accept"; id: string } | { kind: "surprise"; id: string } | { kind: "chain"; from: ChainFrom };
 
 /** Tablero Kanban de tareas con tarjetas arrastrables, filtros (Admin y Editor) y ventana de detalle. */
 export function TaskBoard({ tasks, role, meId, clients, team, areas, openId, history, initialView = "tablero", streak = 0, prefill, notesByTask = {}, calMode = "mes", showBirthdays = true, birthdays = [] }: {
@@ -205,6 +206,7 @@ export function TaskBoard({ tasks, role, meId, clients, team, areas, openId, his
             <button type="button" className="btn-outline" onClick={async () => { const r = await clearFinished(); setMessage(r.count ? `Se ocultaron ${r.count} tarea(s) terminada(s). Siguen en el historial.` : "No había tareas terminadas por limpiar."); router.refresh(); }}>
               <Wand2 size={16} /> Limpiar terminadas
             </button>
+            <button type="button" className="btn-outline" onClick={() => setView({ kind: "batch" })}><FileSpreadsheet size={16} /> Cargar tareas en lote</button>
             <button type="button" className="btn" onClick={() => setView({ kind: "new" })}><Plus size={16} /> Nueva tarea</button>
           </>
         )}
@@ -405,6 +407,10 @@ export function TaskBoard({ tasks, role, meId, clients, team, areas, openId, his
 
       <Modal open={view?.kind === "new"} onClose={closeView} wide title={view?.kind === "new" && view.status === "BORRADOR" ? "Nuevo borrador" : "Nueva tarea"} subtitle={view?.kind === "new" && view.status === "BORRADOR" ? "Pide nombre, cliente, proyecto y fecha; el área y las personas se agregan después, al mandarla al equipo" : `Se asigna a quien elijas del equipo y nace en ${STATUS_INFO[(view?.kind === "new" && view.status) || "PENDIENTE"].label}`}>
         <TaskForm key={view?.kind === "new" ? view.status ?? "PENDIENTE" : "x"} initialStatus={view?.kind === "new" ? view.status : undefined} clients={clients} team={team} areas={areas} prefill={prefill} onCancel={closeView} onDone={(id, chain) => { router.refresh(); setView(chain ? { kind: "chain", from: chain } : { kind: "detail", id }); }} />
+      </Modal>
+
+      <Modal open={view?.kind === "batch"} onClose={closeView} xwide title="Cargar tareas en lote" subtitle="Sube un Excel o CSV, revisa la vista previa y crea todas las tareas de una vez">
+        {view?.kind === "batch" && <BatchImport clients={clients} team={team} areas={areas} onClose={closeView} onDone={() => { closeView(); router.refresh(); }} />}
       </Modal>
 
       <Modal open={view?.kind === "chain"} onClose={closeView} wide title="Encadenar otra tarea" subtitle={view?.kind === "chain" ? `Se activa cuando se apruebe «${view.from.title}»` : undefined}>

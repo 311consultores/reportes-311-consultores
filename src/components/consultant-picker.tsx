@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Avatar, AvatarChip } from "@/components/avatar";
 
-export type TeamOption = { id: string; name: string; photoUrl: string | null };
+export type TeamOption = { id: string; name: string; photoUrl: string | null; email?: string | null };
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
