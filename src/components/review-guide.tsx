@@ -36,7 +36,7 @@ function Steps() {
 }
 
 /** Botón «?» con la guía de 3 pasos (siempre disponible) y el botón de WhatsApp. */
-export function HelpButton({ whatsapp }: { whatsapp: string | null }) {
+export function HelpButton({ whatsapp, onTour }: { whatsapp: string | null; onTour?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -47,6 +47,7 @@ export function HelpButton({ whatsapp }: { whatsapp: string | null }) {
         <div className="space-y-4">
           <Steps />
           <p className="text-xs text-zinc-500">Tus respuestas se guardan solas: puedes dejarlo a la mitad y continuar después.</p>
+          {onTour && <button type="button" className="btn-outline w-full justify-center" onClick={() => { setOpen(false); setTimeout(onTour, 150); }}>▶ Ver el recorrido guiado de esta pantalla</button>}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <WhatsappButton url={whatsapp} />
             <button type="button" className="btn ml-auto" onClick={() => setOpen(false)}>Entendido</button>

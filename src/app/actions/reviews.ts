@@ -326,6 +326,61 @@ export async function approveSlide(slideId: string): Promise<Res & { allApproved
   return { ok: true, allApproved: open === 0 };
 }
 
+/** Segundos que el cliente tiene para deshacer una aprobación (más una pequeña tolerancia por la conexión). */
+const UNDO_SECONDS = 10;
+const UNDO_GRACE = 6;
+
+/**
+ * El cliente deshace la aprobación de un slide, durante los primeros segundos después de aprobarlo (nuevo diseño).
+ * Si esa aprobación había cerrado la revisión, la revisión vuelve a «por revisar» y se avisa al equipo de la corrección.
+ */
+export async function undoApproval(slideId: string): Promise<Res> {
+  const user = await requireUser(["CLIENTE"]);
+  const slide = isUuid(slideId) ? await prisma.reviewSlide.findUnique({ where: { id: slideId } }) : null;
+  const review = slide ? await prisma.review.findFirst({ where: { id: slide.reviewId, ...reviewScope(user) } }) : null;
+  if (!slide || !review) return { error: "Publicación no encontrada" };
+  if (slide.status !== "APROBADO" || !slide.approvedAt) return { error: "Esta publicación no está aprobada" };
+  if (Date.now() - slide.approvedAt.getTime() > (UNDO_SECONDS + UNDO_GRACE) * 1000) return { error: "Ya pasó el tiempo para deshacer. Si necesitas un cambio, pídelo en el grupo de trabajo por WhatsApp." };
+  if (review.status !== "PUBLICADA" && review.status !== "APROBADA") return { error: "Esta revisión ya no admite cambios" };
+
+  const wasClosed = review.status === "APROBADA";
+  const back = slide.copyVersion > 1 || slide.artVersion > 1 ? "AJUSTADO" : "PENDIENTE"; // vuelve a como estaba antes de aprobarla
+  await prisma.$transaction([
+    prisma.reviewSlide.update({ where: { id: slideId }, data: { status: back, approvedAt: null, approvedByName: null } }),
+    ...(wasClosed ? [prisma.review.update({ where: { id: review.id }, data: { status: "PUBLICADA", approvedAt: null, approvedByName: null } })] : []),
+  ]);
+  if (wasClosed) {
+    await notifyUsers(await teamRecipients(review), {
+      actorId: user.id, kind: "REVIEW_APPROVED", title: `Corrección: se deshizo la aprobación de «${review.title}»`,
+      body: `${user.name} deshizo la última aprobación; la revisión vuelve a estar por revisar`, link: `/revisiones/${review.id}`,
+    });
+  }
+  refresh(review.id);
+  return { ok: true };
+}
+
+/**
+ * El cliente aprueba de una vez las publicaciones que todavía no ha revisado (nuevo diseño): las que no tienen cambios pedidos.
+ * Si con eso quedan todas aprobadas, la revisión se cierra con registro y se avisa al equipo, igual que al aprobar una por una.
+ */
+export async function approveRemaining(reviewId: string): Promise<Res & { allApproved?: boolean; count?: number }> {
+  const { user, review } = await clientReview(reviewId);
+  if (review.status !== "PUBLICADA") return { error: "Esta revisión ya no admite cambios" };
+  const slides = await prisma.reviewSlide.findMany({ where: { reviewId }, select: { id: true, status: true } });
+  const withDraft = new Set((await prisma.reviewComment.findMany({ where: { reviewId, sentAt: null }, select: { slideId: true } })).map((d) => d.slideId));
+  const targets = slides.filter((s) => (s.status === "PENDIENTE" || s.status === "AJUSTADO") && !withDraft.has(s.id)).map((s) => s.id);
+  if (targets.length === 0) return { error: "No hay publicaciones por aprobar" };
+
+  await prisma.reviewSlide.updateMany({ where: { id: { in: targets } }, data: { status: "APROBADO", approvedAt: new Date(), approvedByName: user.name } });
+  const open = await prisma.reviewSlide.count({ where: { reviewId, status: { not: "APROBADO" } } });
+  if (open === 0) {
+    await prisma.review.update({ where: { id: reviewId }, data: { status: "APROBADA", approvedAt: new Date(), approvedByName: user.name } });
+    await notifyUsers(await teamRecipients(review), { actorId: user.id, kind: "REVIEW_APPROVED", title: `Revisión aprobada: ${review.title}`, body: `${user.name} aprobó todos los slides`, link: `/revisiones/${review.id}` });
+  }
+  refresh(reviewId);
+  return { ok: true, allApproved: open === 0, count: targets.length };
+}
+
 /** El cliente envía todos sus comentarios: empieza el trabajo del equipo. */
 export async function sendAdjustments(reviewId: string): Promise<Res & { count?: number }> {
   const { user, review } = await clientReview(reviewId);

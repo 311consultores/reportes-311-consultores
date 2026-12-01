@@ -9,6 +9,7 @@ import { getHelpWhatsapp } from "@/lib/review-help";
 import { ReviewBuilder } from "./review-builder";
 import { ReviewMonitor } from "./review-monitor";
 import { ReviewViewer } from "./review-viewer";
+import { ReviewViewerV2 } from "./review-viewer-v2";
 import type { ReviewData } from "./types";
 
 export const metadata = { title: "Revisión | Portal de Operaciones" };
@@ -57,7 +58,11 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
     })),
   };
 
-  if (user.role === "CLIENTE") return <ReviewViewer data={data} meId={user.id} whatsapp={data.newUx ? await getHelpWhatsapp(`Hola, tengo una duda con mi revisión «${data.title}».`) : null} />;
+  if (user.role === "CLIENTE") {
+    // Piloto: los clientes con el nuevo diseño ven el visor nuevo (una publicación por pantalla); los demás, el de siempre
+    if (data.newUx) return <ReviewViewerV2 data={data} meId={user.id} whatsapp={await getHelpWhatsapp(`Hola, tengo una duda con mi revisión «${data.title}».`)} />;
+    return <ReviewViewer data={data} meId={user.id} />;
+  }
 
   const team = await prisma.user.findMany({ where: { role: "TEAM_311", active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, photoUrl: true } });
   // Mientras es borrador se puede cambiar de cliente: se ofrece el catálogo completo
