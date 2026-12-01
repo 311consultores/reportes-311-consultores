@@ -1,6 +1,8 @@
 import { requireUser } from "@/lib/auth";
 import { getLogo311Key } from "@/lib/branding";
-import { uploadLogo311 } from "@/app/actions/settings";
+import { saveReviewsWhatsapp, uploadLogo311 } from "@/app/actions/settings";
+import { getSetting } from "@/lib/branding";
+import { WHATSAPP_KEY } from "@/lib/review-help";
 import { ActionForm } from "@/components/action-form";
 import { prisma } from "@/lib/prisma";
 import { AreasPanel } from "./areas-panel";
@@ -8,6 +10,7 @@ import { AreasPanel } from "./areas-panel";
 export default async function SettingsPage() {
   await requireUser(["ADMIN"]);
   const hasLogo = !!(await getLogo311Key());
+  const whatsapp = (await getSetting(WHATSAPP_KEY)) ?? "";
   const areas = await prisma.area.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { tasks: true, users: true } } } });
 
   return (
@@ -38,6 +41,19 @@ export default async function SettingsPage() {
           successMessage="Logo actualizado"
         >
           <input type="file" name="logo" accept="image/png,image/jpeg" required className="input" />
+        </ActionForm>
+      </section>
+
+      <section className="card space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">WhatsApp para dudas de los clientes</h2>
+          <p className="meta">
+            Número (10 dígitos) o enlace de un grupo de WhatsApp. Aparece como el botón «¿Dudas? Escríbenos» en el nuevo panel de Revisiones de los clientes del piloto.
+            Si lo dejas vacío, el botón no se muestra.
+          </p>
+        </div>
+        <ActionForm action={saveReviewsWhatsapp} submitLabel="Guardar" className="space-y-4" successMessage="WhatsApp guardado" resetOnSuccess={false}>
+          <input name="whatsapp" className="input" maxLength={300} defaultValue={whatsapp} placeholder="5512345678  ó  https://chat.whatsapp.com/…" aria-label="Número o enlace de WhatsApp" />
         </ActionForm>
       </section>
 

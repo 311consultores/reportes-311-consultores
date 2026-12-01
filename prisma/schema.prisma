@@ -97,6 +97,7 @@ model Client {
   mainEmails   String        @db.Text // Comma-separated emails
   logoUrl      String? // Clave del archivo del logo en el almacenamiento
   folioSeq     Int           @default(0) // Último consecutivo de folio usado (nunca se reinicia)
+  newReviewUx  Boolean       @default(false) // Evolutivo 23 (piloto): este cliente ve el nuevo diseño del panel de Revisiones
   createdAt    DateTime      @default(now())
   projects     Project[]
   reports      Report[]

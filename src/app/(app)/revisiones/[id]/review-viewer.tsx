@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, ChevronLeft, Eye, FileDown, ChevronRight, MessageSquare, Plus, Send, Trash2 } from "lucide-react";
@@ -8,21 +8,28 @@ import { approveSlide, deleteComment, saveComment, sendAdjustments, startReview 
 import { Modal } from "@/components/modal";
 import { PostSimulator } from "@/components/post-simulator";
 import { SlideKindPill } from "@/components/slide-kind-pill";
+import { HelpButton, WhatsappButton } from "@/components/review-guide";
+import { estimateMinutes, wordsFor, type ReviewWords } from "@/lib/review-words";
 import { ReviewThumb } from "@/components/review-thumb";
 import { diffWords } from "@/lib/text-diff";
-import { artKind, assetUrl, channelLabel, channelsOf, fmtSec, slideName, MAX_COMMENT, parseSec, REVIEW_STATUS_LABEL, SLIDE_STATUS_LABEL, SLIDE_STATUS_STYLE } from "@/lib/reviews";
+import { artKind, assetUrl, channelLabel, channelsOf, fmtSec, slideName, MAX_COMMENT, parseSec, REVIEW_STATUS_LABEL, SLIDE_STATUS_STYLE } from "@/lib/reviews";
 import { cn } from "@/lib/utils";
 import type { CommentData, ReviewData, SlideData } from "./types";
 
 type Tab = "COPY" | "ART" | "HIST";
 type Draft = { key: string; id?: string; target: "COPY" | "ART"; body: string; imageNo: number | null; videoSec: string; savedAt?: string };
 
+/** Vocabulario del visor: el de siempre o el del nuevo diseño (piloto), según el cliente. */
+const WordsCtx = createContext<ReviewWords>(wordsFor(false));
+
 const when = (iso: string) => new Date(iso).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 const uid = () => Math.random().toString(36).slice(2);
 
 /** Visor del cliente: miniaturas, slide con copy y arte, comentarios con guardado automático, aprobación y envío de ajustes. */
-export function ReviewViewer({ data, meId }: { data: ReviewData; meId: string }) {
+export function ReviewViewer({ data, meId, whatsapp = null }: { data: ReviewData; meId: string; whatsapp?: string | null }) {
   const router = useRouter();
+  const ux = data.newUx;
+  const W = wordsFor(ux);
   const [status, setStatus] = useState(data.status);
   const [slides, setSlides] = useState<SlideData[]>(data.slides);
   const [idx, setIdx] = useState(0);
@@ -102,7 +109,7 @@ export function ReviewViewer({ data, meId }: { data: ReviewData; meId: string })
     setApproving(null);
     if (r.error) return setNotice({ ok: false, text: r.error });
     setSlides((all) => all.map((s) => (s.id === sid ? { ...s, status: "APROBADO", approvedByName: "ti", approvedAt: new Date().toISOString() } : s)));
-    setNotice({ ok: true, text: r.allApproved ? "¡Listo! Aprobaste todos los slides. Gracias por tu revisión." : "Slide aprobado." });
+    setNotice({ ok: true, text: r.allApproved ? W.noticeAllApproved : W.noticeApproved });
     if (r.allApproved) { setStatus("APROBADA"); router.refresh(); }
     else if (idx < slides.length - 1) go(idx + 1);
   }
@@ -126,22 +133,37 @@ export function ReviewViewer({ data, meId }: { data: ReviewData; meId: string })
   }
 
   const banner =
-    status === "EN_AJUSTES" ? "Estamos trabajando en tus ajustes. Te avisaremos por correo cuando estén listos para que los revises."
-    : status === "APROBADA" ? `Revisión aprobada${data.approvedByName ? ` por ${data.approvedByName}` : ""}. ¡Gracias!`
+    status === "EN_AJUSTES" ? W.bannerAdjust
+    : status === "APROBADA" ? W.bannerApproved(data.approvedByName)
     : null;
 
   const slideDrafts = draftsOf(slide.id).length;
 
+  const approvedN = slides.filter((s) => s.status === "APROBADO").length;
   return (
+    <WordsCtx.Provider value={W}>
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <Link href="/revisiones" className="btn-outline px-3 py-1.5 text-sm"><ArrowLeft size={15} /> Revisiones</Link>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-semibold tracking-tight">{data.title}</h1>
-          <p className="meta">{data.projectName} · Ronda {data.round} · {slides.length} slide(s) · {REVIEW_STATUS_LABEL[status] === "Esperando al cliente" ? "Por revisar" : REVIEW_STATUS_LABEL[status]}</p>
+          <p className="meta">{data.projectName} {W.reviewSub(slides.length, data.round, ux ? (status === "PUBLICADA" ? "Falta tu respuesta" : status === "EN_AJUSTES" ? "Estamos haciendo tus cambios" : "Aprobada") : REVIEW_STATUS_LABEL[status] === "Esperando al cliente" ? "Por revisar" : REVIEW_STATUS_LABEL[status])}</p>
         </div>
-        {status === "PUBLICADA" && <button type="button" className="btn" disabled={busy || totalDrafts === 0} onClick={send}><Send size={16} /> Enviar ajustes{totalDrafts ? ` (${totalDrafts})` : ""}</button>}
+        {status === "PUBLICADA" && <button type="button" className="btn" disabled={busy || totalDrafts === 0} onClick={send}><Send size={16} /> {W.sendBtn(totalDrafts)}</button>}
+        {ux && <span className="flex items-center gap-2"><WhatsappButton url={whatsapp} className="hidden items-center gap-1.5 rounded-full bg-[#25D366]/15 px-3 py-2 text-sm font-semibold text-[#128C4A] hover:bg-[#25D366]/25 sm:inline-flex dark:text-[#4ADE80]" /><HelpButton whatsapp={whatsapp} /></span>}
       </div>
+
+      {ux && status === "PUBLICADA" && (
+        <div className="space-y-1.5" aria-label="Avance de la revisión">
+          <div className="flex gap-1">
+            {slides.map((s, i) => {
+              const has = sentOf(s).length + draftsOf(s.id).length > 0;
+              return <button key={s.id} type="button" onClick={() => go(i)} aria-label={`${W.slideN(s.position, slides.length)}: ${s.status === "APROBADO" ? "aprobada" : has ? "con cambios pedidos" : "falta tu respuesta"}`} className={cn("h-2.5 flex-1 rounded-full transition-colors", s.status === "APROBADO" ? "bg-[#34C759]" : has ? "bg-[#FF9500]" : i === idx ? "bg-[#007AFF]" : "bg-black/10 dark:bg-white/15")} />;
+            })}
+          </div>
+          <p className="text-sm text-zinc-600 dark:text-zinc-300"><strong className="text-foreground">{W.slideN(slide.position, slides.length)}</strong> · {approvedN} {approvedN === 1 ? "aprobada" : "aprobadas"} <span className="text-xs text-zinc-500">· verde: aprobada · naranja: pediste cambios</span></p>
+        </div>
+      )}
 
       {banner && (
         <div className="card flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -174,35 +196,35 @@ export function ReviewViewer({ data, meId }: { data: ReviewData; meId: string })
         {/* Slide */}
         <div className="order-1 min-w-0 flex-1 space-y-3 lg:order-2">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-base font-semibold tracking-tight">Slide {slide.position} de {slides.length}{slide.title ? <span className="font-semibold"> · {slide.title}</span> : null}</h2>
+            <h2 className="text-base font-semibold tracking-tight">{W.slideN(slide.position, slides.length, slide.title)}</h2>
             <SlideKindPill kind={slide.kind} />
-            <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", SLIDE_STATUS_STYLE[slide.status])}>{SLIDE_STATUS_LABEL[slide.status]}</span>
+            <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", SLIDE_STATUS_STYLE[slide.status])}>{W.slideStatus[slide.status]}</span>
             <span className="meta">{channelLabel(slide.channel)}{slide.publishOn ? ` · Publicación ${new Date(`${slide.publishOn}T12:00:00`).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })}` : ""}</span>
             {canComment && (
-              <button type="button" className="btn ml-auto bg-[#34C759] px-3.5 py-2 text-sm" disabled={busy} onClick={() => (slideDrafts > 0 ? setNotice({ ok: false, text: "Este slide tiene comentarios sin enviar. Elimínalos para poder aprobarlo, o envía tus ajustes." }) : setApproving(slide.id))}>
-                <Check size={15} /> Aprobar slide
+              <button type="button" className="btn ml-auto bg-[#34C759] px-3.5 py-2 text-sm" disabled={busy} onClick={() => (slideDrafts > 0 ? setNotice({ ok: false, text: W.draftsWarn }) : setApproving(slide.id))}>
+                <Check size={15} /> {W.approve}
               </button>
             )}
           </div>
           {slide.status === "APROBADO" && <p className="meta">Aprobado por {slide.approvedByName}{slide.approvedAt ? ` · ${when(slide.approvedAt)}` : ""}. Si necesitas un cambio, solicítalo en el grupo de trabajo por WhatsApp.</p>}
 
-          <button type="button" className="btn-outline px-3.5 py-2 text-sm" onClick={() => setSim(true)}><Eye size={15} /> {channelsOf(slide.channel).length === 1 ? `Simular vista en ${channelLabel(slide.channel)}` : "Simular vista en redes"}</button>
+          <button type="button" className="btn-outline px-3.5 py-2 text-sm" onClick={() => setSim(true)}><Eye size={15} /> {channelsOf(slide.channel).length === 1 ? W.simulate(channelLabel(slide.channel)) : W.simulateMany}</button>
           <div className="grid gap-3 md:grid-cols-2">
             <section className="card flex flex-col gap-3">
-              <p className="label !mb-0">Copy</p>
+              <p className="label !mb-0">{W.copy}</p>
               <p className="flex-1 whitespace-pre-wrap text-[15px] leading-relaxed">
                 {showDiff && slide.prevCopy !== null
                   ? diffWords(slide.prevCopy, slide.copy).map((p, i) => p.op === "del" ? <del key={i} className="rounded bg-[#FF3B30]/15 text-[#D70015] dark:text-[#FF6961]">{p.text}</del> : p.op === "ins" ? <ins key={i} className="rounded bg-[#34C759]/20 no-underline">{p.text}</ins> : <span key={i}>{p.text}</span>)
                   : slide.copy}
               </p>
               {slide.prevCopy !== null && slide.copyVersion > 1 && (
-                <button type="button" className="self-start text-xs font-medium text-[#007AFF]" onClick={() => setShowDiff((v) => !v)}>{showDiff ? "Ocultar los cambios" : `Ver qué cambió (versión ${slide.copyVersion - 1} → ${slide.copyVersion})`}</button>
+                <button type="button" className="self-start text-xs font-medium text-[#007AFF]" onClick={() => setShowDiff((v) => !v)}>{showDiff ? W.hideChanges : W.seeChanges(slide.copyVersion - 1, slide.copyVersion)}</button>
               )}
-              {canComment && <button type="button" className="btn-outline self-start px-3 py-1.5 text-sm" onClick={() => addDraft("COPY")}><MessageSquare size={14} /> Comentar copy</button>}
+              {canComment && <button type="button" className="btn-outline self-start px-3 py-1.5 text-sm" onClick={() => addDraft("COPY")}><MessageSquare size={14} /> {W.commentCopy}</button>}
             </section>
 
             <section className="card flex flex-col gap-3">
-              <p className="label !mb-0">Arte · {viewKind === "CAROUSEL" ? `Carrusel (${shown.length} imágenes)` : viewKind === "VIDEO" ? "Video" : "Imagen"}{showPrev ? " · versión anterior" : ""}</p>
+              <p className="label !mb-0">{W.art} · {viewKind === "CAROUSEL" ? `Carrusel (${shown.length} imágenes)` : viewKind === "VIDEO" ? "Video" : "Imagen"}{showPrev ? ` · ${W.prevArtTag}` : ""}</p>
               <div className="relative flex min-h-[260px] flex-1 items-center justify-center overflow-hidden rounded-xl bg-black/5 dark:bg-white/10">
                 {viewKind === "VIDEO" ? (
                   <video ref={video} key={shown[0].id} src={assetUrl(shown[0].id)} controls playsInline className="max-h-[420px] w-full rounded-xl" />
@@ -219,9 +241,9 @@ export function ReviewViewer({ data, meId }: { data: ReviewData; meId: string })
                 )}
               </div>
               {slide.prevAssets.length > 0 && (
-                <button type="button" className="self-start text-xs font-medium text-[#007AFF]" onClick={() => { setShowPrev((v) => !v); setImgIdx(0); }}>{showPrev ? "Ver el arte actual" : "Ver el arte anterior"}</button>
+                <button type="button" className="self-start text-xs font-medium text-[#007AFF]" onClick={() => { setShowPrev((v) => !v); setImgIdx(0); }}>{showPrev ? W.seeCurrentArt : W.seePrevArt}</button>
               )}
-              {canComment && <button type="button" className="btn-outline self-start px-3 py-1.5 text-sm" onClick={() => addDraft("ART")}><MessageSquare size={14} /> Comentar arte</button>}
+              {canComment && <button type="button" className="btn-outline self-start px-3 py-1.5 text-sm" onClick={() => addDraft("ART")}><MessageSquare size={14} /> {W.commentArt}</button>}
             </section>
           </div>
         </div>
@@ -229,7 +251,7 @@ export function ReviewViewer({ data, meId }: { data: ReviewData; meId: string })
         {/* Comentarios */}
         <aside className="card order-3 w-full shrink-0 space-y-3 lg:w-80">
           <div className="flex gap-1.5">
-            {([["COPY", "Copy"], ["ART", "Arte"], ["HIST", "Historial"]] as const).map(([k, label]) => {
+            {([["COPY", W.copy], ["ART", W.art], ["HIST", W.history]] as const).map(([k, label]) => {
               const n = k === "HIST" ? 0 : sentOf(slide).filter((c) => c.target === k).length + draftsOf(slide.id).filter((d) => d.target === k).length;
               return <button key={k} type="button" onClick={() => setTab(k)} className={cn("rounded-full border px-3 py-1 text-sm", tab === k ? "border-transparent bg-foreground text-background" : "border-black/10 dark:border-white/15")}>{label}{n ? ` · ${n}` : ""}</button>;
             })}
@@ -247,8 +269,9 @@ export function ReviewViewer({ data, meId }: { data: ReviewData; meId: string })
       <PostSimulator open={sim} onClose={() => setSim(false)} clientId={data.clientId} clientName={data.clientName} hasLogo={data.clientHasLogo} copy={slide.copy} assets={slide.assets} channel={slide.channel} />
 
       {/* Bienvenida al iniciar la revisión */}
-      <Modal open={intro} onClose={() => router.push("/revisiones")} title="¡Gracias por dedicarle tiempo a esta revisión!" subtitle={data.title}>
-        <p className="text-sm leading-relaxed">Te sugerimos terminarla en una sola sesión, sin dejarla a medias, para no retrasar la publicación de tu contenido. Tus comentarios se guardan solos.</p>
+      <Modal open={intro} onClose={() => router.push("/revisiones")} title={W.introTitle} subtitle={data.title}>
+        {ux && <p className="rounded-xl bg-[#007AFF]/10 px-3 py-2 text-sm font-medium">Son <strong>{slides.length} {slides.length === 1 ? "publicación" : "publicaciones"}</strong>: te tomará unos <strong>{estimateMinutes(slides.length)} minutos</strong>.</p>}
+        <p className="text-sm leading-relaxed">Te sugerimos terminarla en una sola sesión, sin dejarla a medias, para no retrasar la publicación de tu contenido. {ux ? "Tus respuestas se guardan solas." : "Tus comentarios se guardan solos."}</p>
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-outline" onClick={() => router.push("/revisiones")}>Ahora no</button>
           <button type="button" className="btn" disabled={busy} onClick={begin}>Comenzar revisión</button>
@@ -256,20 +279,21 @@ export function ReviewViewer({ data, meId }: { data: ReviewData; meId: string })
       </Modal>
 
       {/* Aprobar un slide */}
-      <Modal open={!!approving} onClose={() => setApproving(null)} title="Aprobar este slide" subtitle={`Slide ${slide.position} de ${slides.length}`}>
-        <p className="text-sm leading-relaxed">Una vez aprobado, <strong>ya no podrás enviar más ajustes</strong> sobre este slide. Si más adelante necesitas un cambio, solicítalo en el grupo de trabajo por WhatsApp.</p>
+      <Modal open={!!approving} onClose={() => setApproving(null)} title={W.approveTitle} subtitle={W.slideN(slide.position, slides.length)}>
+        <p className="text-sm leading-relaxed">{W.approveBody[0]}<strong>{W.approveBody[1]}</strong>{W.approveBody[2]}</p>
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-outline" onClick={() => setApproving(null)}>Cancelar</button>
-          <button type="button" className="btn bg-[#34C759]" disabled={busy} onClick={() => approving && approve(approving)}>Sí, aprobar</button>
+          <button type="button" className="btn bg-[#34C759]" disabled={busy} onClick={() => approving && approve(approving)}>{W.approveYes}</button>
         </div>
       </Modal>
 
       {/* Ajustes enviados */}
-      <Modal open={sentModal} onClose={() => { setSentModal(false); router.refresh(); }} title="¡Recibimos tus ajustes!" subtitle={data.title}>
-        <p className="text-sm leading-relaxed">El tiempo promedio de corrección y ajuste es de <strong>24 a 48 horas</strong>, y buscaremos optimizar el tiempo de entrega. Te avisaremos por correo cuando estén listos para que los revises.</p>
+      <Modal open={sentModal} onClose={() => { setSentModal(false); router.refresh(); }} title={W.sentTitle} subtitle={data.title}>
+        <p className="text-sm leading-relaxed">{W.sentBody[0]}<strong>{W.sentBody[1]}</strong>{W.sentBody[2]}</p>
         <div className="flex justify-end"><button type="button" className="btn" onClick={() => { setSentModal(false); router.refresh(); }}>Entendido</button></div>
       </Modal>
     </div>
+    </WordsCtx.Provider>
   );
 }
 
@@ -277,12 +301,13 @@ function TargetComments({ target, slide, drafts, canComment, kind, imageCount, o
   target: "COPY" | "ART"; slide: SlideData; drafts: Draft[]; canComment: boolean; kind: string; imageCount: number;
   onAdd: () => void; onPatch: (key: string, p: Partial<Draft>) => void; onRemove: (d: Draft) => void; currentVideoSec: () => number;
 }) {
+  const W = useContext(WordsCtx);
   const sent = slide.comments.filter((c) => c.sentAt && c.target === target);
   return (
     <div className="space-y-3">
       {sent.length > 0 && (
         <div className="space-y-2">
-          <p className="label !mb-0">Comentarios enviados</p>
+          <p className="label !mb-0">{W.sentComments}</p>
           {sent.map((c) => <SentComment key={c.id} c={c} />)}
         </div>
       )}
@@ -290,18 +315,19 @@ function TargetComments({ target, slide, drafts, canComment, kind, imageCount, o
         <DraftCard key={d.key} slideId={slide.id} draft={d} kind={kind} imageCount={imageCount} onPatch={(p) => onPatch(d.key, p)} onRemove={() => onRemove(d)} currentVideoSec={currentVideoSec} />
       ))}
       {canComment ? (
-        <button type="button" className="btn-outline w-full justify-center px-3 py-2 text-sm" onClick={onAdd}><Plus size={14} /> {drafts.length ? "Agregar otro comentario" : `Comentar ${target === "COPY" ? "el copy" : "el arte"}`}</button>
-      ) : sent.length === 0 ? <p className="text-sm text-zinc-500">Sin comentarios.</p> : null}
+        <button type="button" className="btn-outline w-full justify-center px-3 py-2 text-sm" onClick={onAdd}><Plus size={14} /> {drafts.length ? W.addAnother : target === "COPY" ? W.addCommentCopy : W.addCommentArt}</button>
+      ) : sent.length === 0 ? <p className="text-sm text-zinc-500">{W.noComments}</p> : null}
     </div>
   );
 }
 
 function SentComment({ c }: { c: CommentData }) {
+  const W = useContext(WordsCtx);
   return (
     <div className="rounded-xl border border-black/5 p-2.5 text-sm dark:border-white/10">
-      <p className="mb-1 text-xs text-zinc-500"><strong className="text-foreground">{c.authorName}</strong> · Ronda {c.round}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""} · {c.sentAt ? when(c.sentAt) : ""}</p>
+      <p className="mb-1 text-xs text-zinc-500"><strong className="text-foreground">{c.authorName}</strong> · {W.round(c.round)}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""} · {c.sentAt ? when(c.sentAt) : ""}</p>
       <p className="whitespace-pre-wrap">{c.body}</p>
-      {c.resolvedAt && <p className="mt-1.5 rounded-lg bg-[#34C759]/10 px-2 py-1 text-xs text-[#248A3D] dark:text-[#30D158]">✔ Resuelto por el equipo{c.resolvedNote ? `: ${c.resolvedNote}` : ""}</p>}
+      {c.resolvedAt && <p className="mt-1.5 rounded-lg bg-[#34C759]/10 px-2 py-1 text-xs text-[#248A3D] dark:text-[#30D158]">{W.resolved(c.resolvedNote)}</p>}
     </div>
   );
 }
@@ -310,6 +336,7 @@ function SentComment({ c }: { c: CommentData }) {
 function DraftCard({ slideId, draft, kind, imageCount, onPatch, onRemove, currentVideoSec }: {
   slideId: string; draft: Draft; kind: string; imageCount: number; onPatch: (p: Partial<Draft>) => void; onRemove: () => void; currentVideoSec: () => number;
 }) {
+  const W = useContext(WordsCtx);
   const patchRef = useRef(onPatch);
   patchRef.current = onPatch; // el padre crea una función nueva en cada pintada: se usa por referencia para no reiniciar el guardado
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">(draft.id ? "saved" : "idle");
@@ -345,7 +372,7 @@ function DraftCard({ slideId, draft, kind, imageCount, onPatch, onRemove, curren
   return (
     <div className="space-y-2 rounded-xl border border-[#007AFF]/40 p-2.5">
       <div className="flex items-center justify-between">
-        <p className="label !mb-0">Tu comentario</p>
+        <p className="label !mb-0">{W.yourComment}</p>
         <button type="button" aria-label="Eliminar el comentario" onClick={onRemove} className="rounded-lg p-1 text-[#FF3B30] hover:bg-[#FF3B30]/10"><Trash2 size={14} /></button>
       </div>
       {draft.target === "ART" && kind === "CAROUSEL" && (
@@ -360,7 +387,7 @@ function DraftCard({ slideId, draft, kind, imageCount, onPatch, onRemove, curren
           <button type="button" className="btn-outline shrink-0 px-2.5 py-1.5 text-xs" onClick={() => onPatch({ videoSec: fmtSec(currentVideoSec()) })}>Usar el actual</button>
         </div>
       )}
-      <textarea className="input min-h-[96px] text-sm" maxLength={MAX_COMMENT} autoFocus={!draft.id && !draft.body} value={draft.body} onChange={(e) => onPatch({ body: e.target.value })} placeholder={draft.target === "COPY" ? "¿Qué cambiarías del texto?" : "¿Qué cambiarías del arte?"} />
+      <textarea className="input min-h-[96px] text-sm" maxLength={MAX_COMMENT} autoFocus={!draft.id && !draft.body} value={draft.body} onChange={(e) => onPatch({ body: e.target.value })} placeholder={draft.target === "COPY" ? "¿Qué cambiarías del texto?" : W.slide === "Slide" ? "¿Qué cambiarías del arte?" : "¿Qué cambiarías de la imagen o el video?"} />
       <p className="text-xs text-zinc-500">
         {state === "saving" && "Guardando…"}{state === "saved" && "✔ Guardado automáticamente"}{state === "idle" && "Se guarda solo al escribir"}
         {state === "error" && <span className="text-destructive">{err ?? "No se pudo guardar"}</span>}
@@ -370,22 +397,23 @@ function DraftCard({ slideId, draft, kind, imageCount, onPatch, onRemove, curren
 }
 
 function History({ slide, drafts }: { slide: SlideData; drafts: Draft[] }) {
+  const W = useContext(WordsCtx);
   const sent = [...slide.comments.filter((c) => c.sentAt)].sort((a, b) => (a.sentAt! < b.sentAt! ? -1 : 1));
   const rounds = [...new Set(sent.map((c) => c.round))];
   return (
     <div className="space-y-3">
       {rounds.map((r) => (
         <div key={r} className="space-y-2">
-          <p className="label !mb-0">Ronda {r}</p>
+          <p className="label !mb-0">{W.round(r)}</p>
           {sent.filter((c) => c.round === r).map((c) => (
-            <div key={c.id} className="space-y-0.5"><p className="text-[11px] text-zinc-500">{c.target === "COPY" ? "Copy" : "Arte"}</p><SentComment c={c} /></div>
+            <div key={c.id} className="space-y-0.5"><p className="text-[11px] text-zinc-500">{c.target === "COPY" ? W.copy : W.art}</p><SentComment c={c} /></div>
           ))}
         </div>
       ))}
-      {drafts.length > 0 && <p className="text-xs text-zinc-500">Tienes {drafts.length} comentario(s) sin enviar en este slide.</p>}
+      {drafts.length > 0 && <p className="text-xs text-zinc-500">Tienes {drafts.length} {W.slide === "Slide" ? "comentario(s) sin enviar en este slide" : drafts.length === 1 ? "cambio sin enviar en esta publicación" : "cambios sin enviar en esta publicación"}.</p>}
       {slide.status === "APROBADO" && <p className="rounded-xl bg-[#34C759]/10 p-2.5 text-sm text-[#248A3D] dark:text-[#30D158]">Aprobado por {slide.approvedByName}{slide.approvedAt ? ` · ${when(slide.approvedAt)}` : ""}</p>}
       {slide.reopenedReason && <p className="rounded-xl bg-[#FF9500]/10 p-2.5 text-sm">Reabierto por el equipo: {slide.reopenedReason}</p>}
-      {rounds.length === 0 && drafts.length === 0 && slide.status !== "APROBADO" && <p className="text-sm text-zinc-500">Todavía no hay comentarios en este slide.</p>}
+      {rounds.length === 0 && drafts.length === 0 && slide.status !== "APROBADO" && <p className="text-sm text-zinc-500">{W.noCommentsSlide}</p>}
     </div>
   );
 }

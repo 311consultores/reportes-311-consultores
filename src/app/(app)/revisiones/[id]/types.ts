@@ -39,6 +39,7 @@ export type SlideData = {
 };
 
 export type ReviewData = {
+  newUx: boolean; // piloto: el cliente de esta revisión ve el nuevo diseño
   id: string;
   title: string;
   status: ReviewStatus;

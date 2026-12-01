@@ -433,15 +433,20 @@ export function notaRecordatorioEmail(p: { title: string; snippet: string; link:
 }
 
 /** Aviso al cliente: hay una revisión nueva de copys y artes esperando su respuesta. */
-export function reviewPublishedEmail(p: { clientName: string; title: string; slideCount: number; respondBy: string | null; link: string; withLogo: boolean }) {
-  const subject = `Tienes una revisión pendiente: ${p.title}`;
+export function reviewPublishedEmail(p: { clientName: string; title: string; slideCount: number; respondBy: string | null; link: string; withLogo: boolean; newUx?: boolean }) {
+  // Piloto del nuevo diseño: asunto claro (cuántas publicaciones y para cuándo) y palabras del cliente
+  const pubs = `${p.slideCount} ${p.slideCount === 1 ? "publicación" : "publicaciones"}`;
+  const subject = p.newUx ? `Tienes ${pubs} por revisar${p.respondBy ? ` · responde antes del ${p.respondBy}` : ""}` : `Tienes una revisión pendiente: ${p.title}`;
   const deadline = p.respondBy ? ` Te pedimos responder a más tardar el ${p.respondBy}.` : "";
+  const minutes = Math.max(2, p.slideCount);
+  const intro = p.newUx ? `Preparamos «${p.title}» con ${pubs} para que las revises. Te tomará unos ${minutes} minutos.${deadline}` : `Preparamos la revisión «${p.title}» con ${pubs} para que revises los copys y artes.${deadline}`;
+  const ask = p.newUx ? "Míralas, apruébalas o pídenos los cambios que necesites:" : "Entra aquí para iniciar la revisión, aprobar lo que esté bien y dejar tus comentarios:";
   const text = [
     `Hola Equipo ${p.clientName},`,
     "",
-    `Preparamos la revisión «${p.title}» con ${p.slideCount} ${p.slideCount === 1 ? "publicación" : "publicaciones"} para que revises los copys y artes.${deadline}`,
+    intro,
     "",
-    "Entra aquí para iniciar la revisión, aprobar lo que esté bien y dejar tus comentarios:",
+    ask,
     p.link,
     "",
     "Saludos cordiales.",
@@ -453,9 +458,9 @@ export function reviewPublishedEmail(p: { clientName: string; title: string; sli
   ].join("\n");
   const html = shell(
     `<p style="margin:0 0 16px;">Hola Equipo <strong>${esc(p.clientName)}</strong>,</p>
-<p style="margin:0 0 16px;">Preparamos la revisión <strong>«${esc(p.title)}»</strong> con <strong>${p.slideCount}</strong> ${p.slideCount === 1 ? "publicación" : "publicaciones"} para que revises los copys y artes.${esc(deadline)}</p>
-<p style="margin:0 0 20px;">Entra al panel para iniciar la revisión, aprobar lo que esté bien y dejar tus comentarios:</p>
-<p style="margin:0 0 24px;">${button(p.link, "Iniciar revisión")}</p>
+<p style="margin:0 0 16px;">${esc(intro)}</p>
+<p style="margin:0 0 20px;">${esc(ask)}</p>
+<p style="margin:0 0 24px;">${button(p.link, p.newUx ? "Empezar revisión" : "Iniciar revisión")}</p>
 <p style="margin:0 0 4px;">Saludos cordiales.</p>
 <p style="margin:0 0 20px;"><strong>Atentamente Equipo 311.</strong></p>
 <hr style="border:none;border-top:1px solid #e5e5ea;margin:0 0 16px;">
@@ -467,12 +472,13 @@ export function reviewPublishedEmail(p: { clientName: string; title: string; sli
 }
 
 /** Aviso al cliente: el equipo ya hizo los ajustes que pidió y puede revisarlos. */
-export function reviewAdjustedEmail(p: { clientName: string; title: string; round: number; items: string[]; link: string; withLogo: boolean }) {
-  const subject = `Tus ajustes están listos para revisar: ${p.title}`;
+export function reviewAdjustedEmail(p: { clientName: string; title: string; round: number; items: string[]; link: string; withLogo: boolean; newUx?: boolean }) {
+  const subject = p.newUx ? `Ya hicimos tus cambios: ${p.title}` : `Tus ajustes están listos para revisar: ${p.title}`;
+  const lead = p.newUx ? `Ya hicimos los ${p.items.length} ${p.items.length === 1 ? "cambio" : "cambios"} que pediste en «${p.title}»:` : `Ya realizamos los ${p.items.length} ajuste(s) que nos pidieron en «${p.title}» (ronda ${p.round}):`;
   const text = [
     `Hola Equipo ${p.clientName},`,
     "",
-    `Ya realizamos los ${p.items.length} ajuste(s) que nos pidieron en «${p.title}» (ronda ${p.round}):`,
+    lead,
     ...p.items.map((i) => `• ${i}`),
     "",
     "Pueden revisarlos aquí:",
@@ -487,9 +493,9 @@ export function reviewAdjustedEmail(p: { clientName: string; title: string; roun
   ].join("\n");
   const html = shell(
     `<p style="margin:0 0 16px;">Hola Equipo <strong>${esc(p.clientName)}</strong>,</p>
-<p style="margin:0 0 12px;">Ya realizamos los <strong>${p.items.length}</strong> ajuste(s) que nos pidieron en <strong>«${esc(p.title)}»</strong> (ronda ${p.round}):</p>
+<p style="margin:0 0 12px;">${esc(lead)}</p>
 <ul style="margin:0 0 20px;padding-left:20px;">${p.items.map((i) => `<li style="margin:0 0 4px;">${esc(i)}</li>`).join("")}</ul>
-<p style="margin:0 0 24px;">${button(p.link, "Revisar mis ajustes")}</p>
+<p style="margin:0 0 24px;">${button(p.link, p.newUx ? "Ver mis cambios" : "Revisar mis ajustes")}</p>
 <p style="margin:0 0 4px;">Saludos cordiales.</p>
 <p style="margin:0 0 20px;"><strong>Atentamente Equipo 311.</strong></p>
 <hr style="border:none;border-top:1px solid #e5e5ea;margin:0 0 16px;">
@@ -501,8 +507,8 @@ export function reviewAdjustedEmail(p: { clientName: string; title: string; roun
 }
 
 /** Recordatorio al cliente: su revisión vence mañana. */
-export function reviewReminderEmail(p: { clientName: string; title: string; respondBy: string; pending: number; link: string; withLogo: boolean }) {
-  const subject = `Recordatorio: tu revisión vence mañana (${p.title})`;
+export function reviewReminderEmail(p: { clientName: string; title: string; respondBy: string; pending: number; link: string; withLogo: boolean; newUx?: boolean }) {
+  const subject = p.newUx ? `Mañana vence tu revisión: te faltan ${p.pending} ${p.pending === 1 ? "publicación" : "publicaciones"} (${p.title})` : `Recordatorio: tu revisión vence mañana (${p.title})`;
   const text = [
     `Hola Equipo ${p.clientName},`,
     "",
@@ -523,7 +529,7 @@ export function reviewReminderEmail(p: { clientName: string; title: string; resp
   const html = shell(
     `<p style="margin:0 0 16px;">Hola Equipo <strong>${esc(p.clientName)}</strong>,</p>
 <p style="margin:0 0 16px;">Les recordamos que la revisión <strong>«${esc(p.title)}»</strong> tiene como fecha límite <strong>mañana, ${esc(p.respondBy)}</strong>. Aún faltan <strong>${p.pending}</strong> ${p.pending === 1 ? "publicación" : "publicaciones"} por aprobar.</p>
-<p style="margin:0 0 24px;">${button(p.link, "Continuar la revisión")}</p>
+<p style="margin:0 0 24px;">${button(p.link, p.newUx ? "Continuar" : "Continuar la revisión")}</p>
 <p style="margin:0 0 16px;">Responder a tiempo nos ayuda a publicar su contenido en la fecha prevista.</p>
 <p style="margin:0 0 4px;">Saludos cordiales.</p>
 <p style="margin:0 0 20px;"><strong>Atentamente Equipo 311.</strong></p>

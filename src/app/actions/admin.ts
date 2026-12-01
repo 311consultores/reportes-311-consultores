@@ -133,3 +133,17 @@ export async function createProject(_p: State, fd: FormData): Promise<State> {
   revalidatePath("/clientes");
   return { ok: true };
 }
+
+/**
+ * Piloto del nuevo panel de Revisiones (Evolutivo 23): activa o desactiva el nuevo diseño para un cliente. Solo Admin y Editor.
+ * Los clientes con la casilla marcada ven el nuevo vocabulario, la tarjeta de inicio, la guía y los correos nuevos; los demás, todo como siempre.
+ */
+export async function setClientReviewUx(clientId: string, enabled: boolean): Promise<{ error?: string; ok?: boolean }> {
+  await requireUser(["ADMIN", "EDITOR"]);
+  if (!/^[0-9a-f-]{36}$/i.test(clientId)) return { error: "Cliente no válido" };
+  const r = await prisma.client.updateMany({ where: { id: clientId }, data: { newReviewUx: !!enabled } });
+  if (!r.count) return { error: "El cliente no existe" };
+  revalidatePath("/clientes");
+  revalidatePath("/revisiones");
+  return { ok: true };
+}

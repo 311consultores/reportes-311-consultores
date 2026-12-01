@@ -216,7 +216,7 @@ export async function GET(req: Request) {
   if (hourMx >= 8) {
     const due = await prisma.review.findMany({
       where: { status: "PUBLICADA", respondBy: dateOnly(addDaysIso(today, 1)), reminderSentAt: null },
-      include: { client: { select: { companyName: true } }, slides: { select: { status: true } } },
+      include: { client: { select: { companyName: true, newReviewUx: true } }, slides: { select: { status: true } } },
     });
     for (const r of due) {
       try {
@@ -226,7 +226,7 @@ export async function GET(req: Request) {
             to: emails,
             ...reviewReminderEmail({
               clientName: r.client.companyName, title: r.title, respondBy: fmtDate(r.respondBy!), pending: r.slides.filter((s) => s.status !== "APROBADO").length,
-              link: `${base}/revisiones/${r.id}`, withLogo: !!logo,
+              link: `${base}/revisiones/${r.id}`, withLogo: !!logo, newUx: r.client.newReviewUx,
             }),
             inline,
           });

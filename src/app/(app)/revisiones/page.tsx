@@ -7,6 +7,8 @@ import { fmtDate } from "@/lib/finance";
 import { clientView, REVIEW_CREATORS, REVIEW_STATUS_LABEL, REVIEW_STATUS_STYLE, reviewScope } from "@/lib/reviews";
 import { ReviewThumb } from "@/components/review-thumb";
 import { cn } from "@/lib/utils";
+import { getHelpWhatsapp } from "@/lib/review-help";
+import { ClientHome } from "./client-home";
 
 export const metadata = { title: "Revisiones | Portal de Operaciones" };
 
@@ -22,7 +24,18 @@ const Chip = ({ text, style }: { text: string; style: string }) => <span classNa
 
 export default async function ReviewsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
-  if (user.role === "CLIENTE") return <ClientList user={user} tab={String((await searchParams).tab ?? "pendientes")} />;
+  if (user.role === "CLIENTE") {
+    // Piloto: los clientes con el nuevo diseño activado ven «Mis revisiones»; los demás, la lista de siempre
+    const pilot = await prisma.client.count({ where: { id: { in: user.clientAccess.map((c) => c.clientId) }, newReviewUx: true } });
+    if (pilot > 0) {
+      const reviews = await prisma.review.findMany({
+        where: reviewScope(user), orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+        include: { client: { select: { companyName: true } }, project: { select: { projectName: true } }, slides: { orderBy: { position: "asc" }, select: { id: true, status: true, assets: { orderBy: { position: "asc" }, take: 1, select: { id: true, type: true } } } } },
+      });
+      return <ClientHome reviews={reviews} whatsapp={await getHelpWhatsapp("Hola, tengo una duda con mi revisión de publicaciones.")} />;
+    }
+    return <ClientList user={user} tab={String((await searchParams).tab ?? "pendientes")} />;
+  }
   if (!["ADMIN", "EDITOR", "PROJECT_311", "TEAM_311"].includes(user.role)) return null;
 
   const estado = String((await searchParams).estado ?? "todas");

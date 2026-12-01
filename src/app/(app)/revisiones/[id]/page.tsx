@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { isoDate } from "@/lib/finance";
 import { reviewScope } from "@/lib/reviews";
+import { getHelpWhatsapp } from "@/lib/review-help";
 import { ReviewBuilder } from "./review-builder";
 import { ReviewMonitor } from "./review-monitor";
 import { ReviewViewer } from "./review-viewer";
@@ -20,7 +21,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   const r = await prisma.review.findFirst({
     where: { id, ...reviewScope(user) },
     include: {
-      client: { select: { id: true, companyName: true, logoUrl: true } },
+      client: { select: { id: true, companyName: true, logoUrl: true, newReviewUx: true } },
       project: { select: { projectName: true } },
       slides: {
         orderBy: { position: "asc" },
@@ -35,6 +36,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   if (!r) notFound();
 
   const data: ReviewData = {
+    newUx: r.client.newReviewUx,
     id: r.id, title: r.title, status: r.status, round: r.round, startedAt: r.startedAt?.toISOString() ?? null,
     respondBy: r.respondBy ? isoDate(r.respondBy) : null, clientId: r.client.id, projectId: r.projectId, clientName: r.client.companyName, clientHasLogo: !!r.client.logoUrl, projectName: r.project.projectName,
     approvedByName: r.approvedByName, approvedAt: r.approvedAt?.toISOString() ?? null, copyUserId: r.copyUserId, artUserId: r.artUserId, notifyEmails: r.notifyEmails,
@@ -55,7 +57,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
     })),
   };
 
-  if (user.role === "CLIENTE") return <ReviewViewer data={data} meId={user.id} />;
+  if (user.role === "CLIENTE") return <ReviewViewer data={data} meId={user.id} whatsapp={data.newUx ? await getHelpWhatsapp(`Hola, tengo una duda con mi revisión «${data.title}».`) : null} />;
 
   const team = await prisma.user.findMany({ where: { role: "TEAM_311", active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, photoUrl: true } });
   // Mientras es borrador se puede cambiar de cliente: se ofrece el catálogo completo
