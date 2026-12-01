@@ -885,3 +885,8 @@ aplicarE20(secciones, "editor");
 
 import { aplicarE21 } from "./contenido-e21.mjs";
 aplicarE21(secciones, "editor");
+
+import { aplicarE22 } from "./contenido-e22.mjs";
+aplicarE22(secciones, "editor");
+import { aplicarE23 } from "./contenido-e23.mjs";
+aplicarE23(secciones, "editor");
