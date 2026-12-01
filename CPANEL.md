@@ -536,6 +536,12 @@ Pulsa **Save** y luego **Restart**. Abre https://reportes.311consultores.com e i
 - **WhatsApp de ayuda:** en *Configuración → WhatsApp para dudas de los clientes* (solo Admin) se captura un número de 10 dígitos o el enlace de un grupo; el botón «¿Dudas? Escríbenos» aparece solo si está capturado (se guarda en `AppSetting`, clave `revisiones_whatsapp`).
 - **Reglas de trabajo** del proyecto añadidas a `CLAUDE.md` (pasos de subida a cPanel con cada evolutivo, una rama por evolutivo, `main` solo con confirmación).
 - **Manuales:** Editor v3.3, ADMINISTRADOR v2.3 y PROJECT 311 v2.3.
+### Evolutivo 24 (1 dic 2026) — Etapa 2 del nuevo panel de Revisiones para clientes (piloto)
+- **Sin migración nueva.** Solo se sube el código (`app.zip` con la carpeta `app` adentro; se extrae en `reportes311/` para que quede `reportes311/app/server.js`).
+- **Para el cliente del piloto:** una publicación por pantalla con vista tipo Facebook/Instagram (formato Cuadrado, Vertical, Historia y fecha de publicación), panel Aprobar / Pedir un cambio (derecha en escritorio, barra fija abajo en celular), **Deshacer** durante 10 s (deshacer la última aprobación regresa la revisión a «Publicada» y avisa al equipo), cambios de texto o de imagen/video (carrusel por imagen, video con «Marcar este momento»), «Revisa y envía», «Aprobar las N que faltan», pantallas «¡Recibimos tus cambios!» y «¡Revisión aprobada!», y **recorrido guiado** de 7 pasos (se recuerda por navegador; se repite desde el botón «?»).
+- Los clientes que no son piloto siguen con el visor anterior.
+- **Manuales:** Editor v3.4, ADMINISTRADOR v2.4 y PROJECT 311 v2.4.
+
 ## 10. Respaldos
 
 - Base de datos: cPanel, *Backup*, o un *Cron Job* con `mysqldump`. Descarga una copia fuera del hosting con frecuencia.

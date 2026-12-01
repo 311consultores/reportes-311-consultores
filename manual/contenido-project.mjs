@@ -266,3 +266,6 @@ import { aplicarE22 } from "./contenido-e22.mjs";
 aplicarE22(secciones, "project");
 import { aplicarE23 } from "./contenido-e23.mjs";
 aplicarE23(secciones, "project");
+
+import { aplicarE24 } from "./contenido-e24.mjs";
+aplicarE24(secciones);
