@@ -312,3 +312,12 @@ model AuditLog {
 
 }
 
+
+
+## REGLAS DE TRABAJO CON EL DUEÑO DEL PROYECTO (aplican a TODOS los evolutivos)
+
+- **Preguntas antes de programar:** ante una petición nueva, primero se hacen preguntas que se puedan responder con SÍ o NO. No se programa hasta aclararlas.
+- **Una rama por evolutivo** (`evolutivoNN`) y **nunca se toca `main` sin confirmación**. Si un evolutivo anterior sigue sin integrarse, el nuevo se construye encima de él (el paquete de cPanel sube la aplicación completa).
+- **Al terminar CADA evolutivo se entregan SIEMPRE los pasos detallados para subirlo a cPanel** (no esperar a que los pida): respaldo, generar el paquete en el Mac (macOS 12: Terminal, `cd` a `/Users/untalyisus/Documents/sistema-reportes-311`), migraciones de phpMyAdmin (con la consulta para saber si ya se aplicó cada una), subir `app.zip`, reiniciar, `/api/health`, qué probar y cómo volver atrás. Se explican en lenguaje no técnico.
+- **Los manuales y `CPANEL.md` se actualizan hasta que el dueño confirme que ya subió todo**, no antes.
+- Los textos de la aplicación y de la comunicación van en **español de México**.
