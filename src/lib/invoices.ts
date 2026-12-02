@@ -12,7 +12,9 @@ export function invoiceScope(user: CurrentUser): Prisma.InvoiceWhereInput {
 }
 
 export type InvoiceFilters = {
-  estado: "" | "ENVIADA" | "PAGADA" | "VENCIDA";
+  estado: "" | "ENVIADA" | "PAGADA" | "VENCIDA" | "CANCELADA";
+  orden: "" | "envio" | "documento" | "cliente" | "descripcion" | "total" | "limite" | "estatus" | "cobro";
+  dir: "asc" | "desc";
   tipo: "" | "FACTURA" | "RECIBO";
   cliente: string;
   fecha: "creacion" | "envio" | "cobro";
@@ -27,7 +29,9 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
   const tipo = first(sp.tipo);
   const fecha = first(sp.fecha);
   return {
-    estado: estado === "ENVIADA" || estado === "PAGADA" || estado === "VENCIDA" ? estado : "",
+    estado: estado === "ENVIADA" || estado === "PAGADA" || estado === "VENCIDA" || estado === "CANCELADA" ? estado : "",
+    orden: (["envio", "documento", "cliente", "descripcion", "total", "limite", "estatus", "cobro"] as const).find((o) => o === first(sp.orden)) ?? "",
+    dir: first(sp.dir) === "asc" ? "asc" : "desc",
     tipo: tipo === "FACTURA" || tipo === "RECIBO" ? tipo : "",
     cliente: /^[0-9a-f-]{36}$/i.test(first(sp.cliente)) ? first(sp.cliente) : "",
     fecha: fecha === "envio" || fecha === "cobro" ? fecha : "creacion",
@@ -51,9 +55,26 @@ export function filtersToWhere(f: InvoiceFilters): Prisma.InvoiceWhereInput {
   return and.length ? { AND: and } : {};
 }
 
+/** Orden de la lista según la columna elegida (el desempate es siempre el envío más reciente). */
+export function invoiceOrderBy(f: Pick<InvoiceFilters, "orden" | "dir">): Prisma.InvoiceOrderByWithRelationInput[] {
+  const d = f.dir;
+  const main: Prisma.InvoiceOrderByWithRelationInput | null =
+    f.orden === "envio" ? { sentAt: d }
+    : f.orden === "documento" ? { kind: d }
+    : f.orden === "cliente" ? { client: { companyName: d } }
+    : f.orden === "descripcion" ? { description: d }
+    : f.orden === "total" ? { total: d }
+    : f.orden === "limite" ? { dueDate: d }
+    : f.orden === "estatus" ? { status: d }
+    : f.orden === "cobro" ? { collectedOn: d }
+    : null;
+  return main ? [main, { sentAt: "desc" }] : [{ sentAt: "desc" }];
+}
+
 export function statusWhere(estado: InvoiceFilters["estado"], today = todayMx()): Prisma.InvoiceWhereInput {
   const t = dateOnly(today);
   if (estado === "PAGADA") return { status: "PAGADA" };
+  if (estado === "CANCELADA") return { status: "CANCELADA" };
   if (estado === "ENVIADA") return { status: "ENVIADA", dueDate: { gte: t } };
   if (estado === "VENCIDA") return { status: "ENVIADA", dueDate: { lt: t } };
   return {};

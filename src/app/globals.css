@@ -141,3 +141,10 @@
 .tiptap h2 {
   @apply my-2 text-base font-semibold;
 }
+
+/* Columnas ordenables (Evolutivo 26): el título de la columna ordena la lista al hacer clic */
+th[data-sortable] { cursor: pointer; user-select: none; }
+th[data-sortable]:hover { color: var(--foreground, inherit); }
+th[data-sortable]::after { content: "↕"; margin-left: 0.35rem; font-size: 0.7rem; opacity: 0.35; }
+th[data-sortable][aria-sort="ascending"]::after { content: "↑"; opacity: 1; color: #007aff; }
+th[data-sortable][aria-sort="descending"]::after { content: "↓"; opacity: 1; color: #007aff; }

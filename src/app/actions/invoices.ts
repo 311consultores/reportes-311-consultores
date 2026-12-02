@@ -118,9 +118,10 @@ export async function updateInvoice(_p: State, fd: FormData): Promise<State> {
 
 /** Marca como pagada: se elige la cuenta que recibió el dinero y la fecha real del cobro. */
 export async function markInvoicePaid(id: string, account: string, collectedOn: string): Promise<{ error?: string }> {
-  const user = await requireUser(["ADMIN", "EDITOR"]);
+  const user = await requireUser(["ADMIN"]); // desde el Evolutivo 26, solo el Administrador registra el cobro
   const inv = await prisma.invoice.findUnique({ where: { id } });
   if (!inv) return { error: "No se encontró el documento" };
+  if (inv.status === "CANCELADA") return { error: "Este documento está cancelado. Reactívalo primero" };
   if (inv.status !== "ENVIADA") return { error: "Este documento ya está pagado" };
 
   const allowed = accountsFor(inv.kind as InvoiceKind).find((a) => a.value === account);
@@ -162,6 +163,21 @@ export async function markInvoicePaid(id: string, account: string, collectedOn: 
   return {};
 }
 
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/** Devuelve a las cajas lo que este documento tiene vigente (reparto menos reversas anteriores). Falla si una caja ya no alcanza. */
+async function reversePayment(tx: Tx, id: string, userId: string, note: string) {
+  const outstanding = await tx.ledgerEntry.groupBy({ by: ["box", "cashType"], where: { invoiceId: id }, _sum: { amount: true } });
+  const back = outstanding
+    .map((o) => ({ box: o.box, cashType: o.cashType, cents: -decimalToCents(o._sum.amount ?? 0) }))
+    .filter((o) => o.cents !== 0);
+  const blocked = firstNegative(await getBalances(tx), back);
+  if (blocked) throw new Error(`No se puede revertir: la caja ${blocked} ya no tiene saldo suficiente para devolver ese reparto (se gastó o se movió). Ajusta primero ese movimiento.`);
+  await writeEntries(tx, back.map((b) => ({ ...b, kind: "REVERSA" as const, occurredOn: dateOnly(todayMx()), createdById: userId, invoiceId: id, note })));
+}
+
+const CLEARED = { paidAt: null, collectedOn: null, account: null, paidById: null, distribution: null } as const;
+
 /** Solo el Administrador puede deshacer un pago, y debe explicar por qué. */
 export async function revertInvoicePaid(id: string, reason: string): Promise<{ error?: string }> {
   const user = await requireUser(["ADMIN"]);
@@ -171,26 +187,57 @@ export async function revertInvoicePaid(id: string, reason: string): Promise<{ e
 
   try {
     await prisma.$transaction(async (tx) => {
-      // Lo que este documento tiene vigente en las cajas (reparto menos reversas anteriores) se devuelve
-      const outstanding = await tx.ledgerEntry.groupBy({ by: ["box", "cashType"], where: { invoiceId: id }, _sum: { amount: true } });
-      const back = outstanding
-        .map((o) => ({ box: o.box, cashType: o.cashType, cents: -decimalToCents(o._sum.amount ?? 0) }))
-        .filter((o) => o.cents !== 0);
-      const blocked = firstNegative(await getBalances(tx), back);
-      if (blocked) throw new Error(`No se puede revertir: la caja ${blocked} ya no tiene saldo suficiente para devolver ese reparto (se gastó o se movió). Ajusta primero ese movimiento.`);
-      await writeEntries(tx, back.map((b) => ({ ...b, kind: "REVERSA" as const, occurredOn: dateOnly(todayMx()), createdById: user.id, invoiceId: id, note: "Pago revertido" })));
-      await tx.invoice.update({
-        where: { id },
-        data: { status: "ENVIADA", paidAt: null, collectedOn: null, account: null, paidById: null, distribution: null },
-      });
+      await reversePayment(tx, id, user.id, "Pago revertido");
+      await tx.invoice.update({ where: { id }, data: { status: "ENVIADA", ...CLEARED } });
     });
   } catch (e) {
     return { error: e instanceof Error ? e.message : "No se pudo revertir" };
   }
   await log(id, user.id, "REVERTED", { reason: reason.trim(), was: { account: inv.account, collectedOn: inv.collectedOn?.toISOString().slice(0, 10) } });
+  refreshInvoice(id);
+  return {};
+}
+
+function refreshInvoice(id: string) {
   revalidatePath("/facturas");
   revalidatePath(`/facturas/${id}`);
   revalidatePath("/finanzas");
+}
+
+/**
+ * Cancela una factura o recibo. Enviada → Cancelada la pueden hacer Administrador y Editor.
+ * Pagada → Cancelada solo el Administrador: el ingreso que se había repartido se devuelve en todas las cajas.
+ */
+export async function cancelInvoice(id: string): Promise<{ error?: string }> {
+  const user = await requireUser(["ADMIN", "EDITOR"]);
+  const inv = await prisma.invoice.findUnique({ where: { id } });
+  if (!inv) return { error: "No se encontró el documento" };
+  if (inv.status === "CANCELADA") return { error: "Este documento ya está cancelado" };
+  if (inv.status === "PAGADA" && user.role !== "ADMIN") return { error: "Un documento pagado solo lo puede cancelar el Administrador" };
+
+  const wasPaid = inv.status === "PAGADA";
+  try {
+    await prisma.$transaction(async (tx) => {
+      if (wasPaid) await reversePayment(tx, id, user.id, "Documento cancelado: ingreso cancelado");
+      const upd = await tx.invoice.updateMany({ where: { id, status: inv.status }, data: { status: "CANCELADA", ...CLEARED } });
+      if (upd.count === 0) throw new Error("El documento cambió mientras tanto. Actualiza la página e inténtalo de nuevo");
+    });
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "No se pudo cancelar" };
+  }
+  await log(id, user.id, "CANCELED", { was: inv.status, ...(wasPaid ? { account: inv.account, collectedOn: inv.collectedOn?.toISOString().slice(0, 10) } : {}) });
+  refreshInvoice(id);
+  return {};
+}
+
+/** Solo el Administrador reactiva un documento cancelado (vuelve a Enviada), con motivo. */
+export async function reactivateInvoice(id: string, reason: string): Promise<{ error?: string }> {
+  const user = await requireUser(["ADMIN"]);
+  if (reason.trim().length < 3) return { error: "Escribe el motivo" };
+  const upd = await prisma.invoice.updateMany({ where: { id, status: "CANCELADA" }, data: { status: "ENVIADA" } });
+  if (upd.count === 0) return { error: "El documento no está cancelado" };
+  await log(id, user.id, "REACTIVATED", { reason: reason.trim() });
+  refreshInvoice(id);
   return {};
 }
 

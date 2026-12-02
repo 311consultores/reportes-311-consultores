@@ -81,11 +81,12 @@ export const accountLabel = (v: PaymentAccount | null | undefined) => ACCOUNTS.f
 export const KIND_LABEL: Record<InvoiceKind, string> = { FACTURA: "Factura", RECIBO: "Recibo simple" };
 
 // ---------- Estatus ----------
-export type DisplayStatus = "ENVIADA" | "PAGADA" | "VENCIDA";
-export const STATUS_LABEL: Record<DisplayStatus, string> = { ENVIADA: "Enviada", PAGADA: "Pagada", VENCIDA: "Vencida" };
+export type DisplayStatus = "ENVIADA" | "PAGADA" | "VENCIDA" | "CANCELADA";
+export const STATUS_LABEL: Record<DisplayStatus, string> = { ENVIADA: "Enviada", PAGADA: "Pagada", VENCIDA: "Vencida", CANCELADA: "Cancelada" };
 
 /** "Vencida" no se guarda: es una Enviada cuya fecha límite ya pasó (la fecha límite en sí todavía no está vencida). */
-export function displayStatus(inv: { status: "ENVIADA" | "PAGADA"; dueDate: Date }, today = todayMx()): DisplayStatus {
+export function displayStatus(inv: { status: "ENVIADA" | "PAGADA" | "CANCELADA"; dueDate: Date }, today = todayMx()): DisplayStatus {
   if (inv.status === "PAGADA") return "PAGADA";
+  if (inv.status === "CANCELADA") return "CANCELADA";
   return isoDate(inv.dueDate) < today ? "VENCIDA" : "ENVIADA";
 }
