@@ -10,10 +10,10 @@ import { usePush } from "@/lib/use-push";
 import { formatMx } from "@/lib/tasks-shared";
 import { cn } from "@/lib/utils";
 
-const ICON: Record<string, string> = { TASK_ASSIGNED: "📝", TASK_UNASSIGNED: "🚫", GAME_BEATEN: "🏆", TASK_READY: "🔍", TASK_RETURNED: "↩️", TASK_ACCEPTED: "🎉", TASK_MESSAGE: "💬", TASK_SOON: "⏰", TASK_OVERDUE: "⚠️", EDIT_REQUEST: "✏️", REGISTRATION: "🏢", INVOICE_OVERDUE: "💸", NOTE_SHARED: "📒", NOTE_REMINDER: "⏰", REVIEW_SENT: "💬", REVIEW_APPROVED: "✅" };
+const ICON: Record<string, string> = { TASK_ASSIGNED: "📝", TASK_UNASSIGNED: "🚫", GAME_BEATEN: "🏆", TASK_READY: "🔍", TASK_RETURNED: "↩️", TASK_ACCEPTED: "🎉", TASK_MESSAGE: "💬", TASK_SOON: "⏰", TASK_OVERDUE: "⚠️", EDIT_REQUEST: "✏️", REGISTRATION: "🏢", INVOICE_OVERDUE: "💸", NOTE_SHARED: "📒", NOTE_REMINDER: "⏰", REVIEW_SENT: "💬", REVIEW_APPROVED: "✅", REVIEW_PUBLISHED: "📣", REVIEW_ADJUSTED: "🛠️", REVIEW_REMINDER: "⏰" };
 
 /** Campanita con globo rojo y lista de avisos del portal. */
-export function NotificationBell({ initialUnread }: { initialUnread: number }) {
+export function NotificationBell({ initialUnread, showPush = true }: { initialUnread: number; showPush?: boolean }) {
   const router = useRouter();
   const [unread, setUnread] = useState(initialUnread);
   const [open, setOpen] = useState(false);
@@ -94,7 +94,7 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
               </li>
             ))}
           </ul>
-          {push.supported && (
+          {showPush && push.supported && (
             <div className="space-y-1 border-t border-black/5 px-4 py-2.5 text-xs dark:border-white/10">
               <label className="flex cursor-pointer items-center gap-2 font-medium">
                 <input type="checkbox" className="h-4 w-4 accent-[#007AFF]" checked={push.subscribed} disabled={push.busy} onChange={(e) => (e.target.checked ? void push.enable() : void push.disable())} />

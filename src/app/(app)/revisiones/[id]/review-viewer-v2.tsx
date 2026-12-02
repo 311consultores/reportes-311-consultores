@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, FileDown, Pencil, Plus, Send, Trash2, Undo2, X } from "lucide-react";
 import { approveRemaining, approveSlide, deleteComment, saveComment, sendAdjustments, startReview, undoApproval } from "@/app/actions/reviews";
+import { BeforeAfter } from "@/components/before-after";
 import { GuidedTour, type TourStep } from "@/components/guided-tour";
 import { Modal } from "@/components/modal";
 import { PostPreview, FORMATS, NETWORK_LABEL, type Format, type Network } from "@/components/post-preview";
 import { HelpButton, WhatsappButton } from "@/components/review-guide";
 import { ReviewThumb } from "@/components/review-thumb";
-import { diffWords } from "@/lib/text-diff";
 import { artKind, assetUrl, channelsOf, fmtSec, MAX_COMMENT, parseSec } from "@/lib/reviews";
 import { estimateMinutes } from "@/lib/review-words";
 import { cn } from "@/lib/utils";
@@ -55,8 +55,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null }: { data: ReviewDa
   const [network, setNetwork] = useState<Network>(() => (channelsOf(data.slides[startIdx]?.channel ?? "FACEBOOK")[0] === "INSTAGRAM" ? "INSTAGRAM" : "FACEBOOK"));
   const [format, setFormat] = useState<Format>("SQUARE");
   const [imgIdx, setImgIdx] = useState(0);
-  const [showDiff, setShowDiff] = useState(false);
-  const [showPrev, setShowPrev] = useState(false);
+  const [showCompare, setShowCompare] = useState(false);
   const [askClear, setAskClear] = useState(false);
   const [askAll, setAskAll] = useState(false);
   const [undo, setUndo] = useState<{ slideId: string; until: number } | null>(null);
@@ -78,18 +77,19 @@ export function ReviewViewerV2({ data, meId, whatsapp = null }: { data: ReviewDa
   const open = status === "PUBLICADA" && !intro;
   const canComment = open && (slide.status === "PENDIENTE" || slide.status === "AJUSTADO");
   const kind = artKind(slide.assets);
-  const shownAssets = showPrev && slide.prevAssets.length ? slide.prevAssets : slide.assets;
-  const channels = channelsOf(slide.channel);
+    const channels = channelsOf(slide.channel);
   const totalDrafts = useMemo(() => Object.values(drafts).reduce((n, l) => n + l.filter((d) => d.body.trim()).length, 0), [drafts]);
   const approvedN = slides.filter((s) => s.status === "APROBADO").length;
   const missing = slides.filter((s) => !reviewed(s));
   const slideDrafts = draftsOf(slide.id);
-  const sentHere = slide.comments.filter((c) => c.sentAt);
+  const sentHere = slide.comments.filter((c) => c.sentAt && !c.resolvedAt);
+  const doneHere = slide.comments.filter((c) => c.sentAt && c.resolvedAt);
+  const canCompare = slide.prevAssets.length > 0 || (slide.prevCopy !== null && slide.copyVersion > 1);
   const nameOf = (s: SlideData) => `Publicación ${s.position}${s.title ? ` · ${s.title}` : ""}`;
 
   const go = useCallback((n: number) => {
     setIdx(Math.max(0, Math.min(slides.length - 1, n)));
-    setImgIdx(0); setShowDiff(false); setShowPrev(false); setChooser(false); setSheet(false); setScreen("review");
+    setImgIdx(0); setShowCompare(false); setChooser(false); setSheet(false); setScreen("review");
     const s = slides[Math.max(0, Math.min(slides.length - 1, n))];
     const ch = channelsOf(s.channel);
     setNetwork(ch[0] === "INSTAGRAM" ? "INSTAGRAM" : "FACEBOOK");
@@ -172,7 +172,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null }: { data: ReviewDa
     if (r.allApproved) { setStatus("APROBADA"); setScreen("approved"); return; }
     const j = nextMissing(idx, list, dr2);
     if (j >= 0) {
-      setIdx(j); setImgIdx(0); setShowDiff(false); setShowPrev(false); setChooser(false); setSheet(false);
+      setIdx(j); setImgIdx(0); setShowCompare(false); setChooser(false); setSheet(false);
       setNetwork(channelsOf(list[j].channel)[0] === "INSTAGRAM" ? "INSTAGRAM" : "FACEBOOK");
     } else setScreen("summary");
   }
@@ -241,14 +241,23 @@ export function ReviewViewerV2({ data, meId, whatsapp = null }: { data: ReviewDa
   // ---------- Pantallas de cierre ----------
   if (screen === "sent" || screen === "approved") {
     const approved = screen === "approved";
+    const changesDone = slides.reduce((n, s) => n + s.comments.filter((c) => c.sentAt && c.resolvedAt).length, 0);
     const nextDate = slides.map((s) => s.publishOn).filter((d): d is string => !!d).sort()[0];
     return (
-      <div className="mx-auto max-w-2xl space-y-6 py-4 text-center">
+      <div className="relative mx-auto max-w-2xl space-y-6 py-4 text-center">
+        {approved && <Celebration />}
         <div className={cn("mx-auto flex h-20 w-20 items-center justify-center rounded-full text-4xl text-white", approved ? "bg-[#34C759]" : "bg-[#007AFF]")}>{approved ? "🎉" : <Check size={40} strokeWidth={3} />}</div>
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{approved ? "¡Revisión aprobada!" : justSent ? "¡Recibimos tus cambios!" : "Estamos haciendo tus cambios"}</h1>
           <p className="meta mt-1">{data.title}{approved ? ` · ${slides.length} ${slides.length === 1 ? "publicación" : "publicaciones"}` : ""}</p>
         </div>
+        {approved && (
+          <div className="grid grid-cols-3 gap-2 text-center" aria-label="Resumen de la revisión">
+            {[[String(slides.length), slides.length === 1 ? "publicación aprobada" : "publicaciones aprobadas"], [String(changesDone), changesDone === 1 ? "cambio que hicimos" : "cambios que hicimos"], [String(data.round > 1 ? data.round : 1), data.round > 1 ? "revisiones" : "revisión"]].map(([n, t]) => (
+              <div key={t} className="card !p-3"><p className="text-2xl font-bold tracking-tight">{n}</p><p className="text-xs text-zinc-500">{t}</p></div>
+            ))}
+          </div>
+        )}
         {approved ? (
           <div className="card space-y-1 text-left"><p className="text-sm font-semibold">Qué sigue</p><p className="text-sm text-zinc-600 dark:text-zinc-300">Publicaremos cada una el día indicado{nextDate ? <>: la primera, el <strong className="text-foreground">{dayText(nextDate)}</strong></> : ""}. Gracias por tu revisión{data.approvedByName ? `, ${data.approvedByName}` : ""}.</p></div>
         ) : (
@@ -343,7 +352,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null }: { data: ReviewDa
           onPatch={(p) => patchDraft(slide.id, d.key, p)} onRemove={() => removeDraft(slide.id, d)} onPickImage={(n) => { if (n) setImgIdx(n - 1); }} currentVideoSec={() => Math.floor(video.current?.currentTime ?? 0)} />
       ))}
       {sentHere.map((c) => <SentItem key={c.id} c={c} />)}
-      {sentHere.length === 0 && slideDrafts.length === 0 && !chooser && <p className="text-sm text-zinc-500">Todavía no has pedido cambios en esta publicación.</p>}
+      {sentHere.length === 0 && doneHere.length === 0 && slideDrafts.length === 0 && !chooser && <p className="text-sm text-zinc-500">Todavía no has pedido cambios en esta publicación.</p>}
       {canComment && slideDrafts.length > 0 && !chooser && (
         <button type="button" className="btn-outline w-full justify-center py-2.5" onClick={() => setChooser(true)}><Plus size={16} /> Otro cambio</button>
       )}
@@ -372,6 +381,8 @@ export function ReviewViewerV2({ data, meId, whatsapp = null }: { data: ReviewDa
       {status === "APROBADA" && <p className="card text-sm">Revisión aprobada{data.approvedByName ? ` por ${data.approvedByName}` : ""}. ¡Gracias!</p>}
       {notice && <p className={cn("card text-sm", notice.ok ? "text-[#248A3D] dark:text-[#30D158]" : "text-destructive")} role="status">{notice.text}</p>}
 
+      {doneHere.length > 0 && <AskedDone items={doneHere} canCompare={canCompare} comparing={showCompare} onCompare={() => setShowCompare((v) => !v)} />}
+
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <section className="min-w-0 space-y-3">
           <div data-tour="format" className="flex flex-wrap items-center gap-2">
@@ -386,21 +397,15 @@ export function ReviewViewerV2({ data, meId, whatsapp = null }: { data: ReviewDa
             </label>
           </div>
           <div data-tour="preview" className="space-y-2">
-            <PostPreview clientId={data.clientId} clientName={data.clientName} hasLogo={data.clientHasLogo} copy={slide.copy} assets={shownAssets} network={network} format={format} idx={imgIdx} onIdx={setImgIdx} videoRef={video} />
+            <PostPreview clientId={data.clientId} clientName={data.clientName} hasLogo={data.clientHasLogo} copy={slide.copy} assets={slide.assets} network={network} format={format} idx={imgIdx} onIdx={setImgIdx} videoRef={video} />
             {publishLine && <p className="text-center text-sm font-medium text-zinc-600 dark:text-zinc-300">📅 {publishLine}</p>}
-            {showPrev && <p className="text-center text-xs text-zinc-500">Estás viendo la imagen anterior.</p>}
           </div>
-          {(slide.prevAssets.length > 0 || (slide.prevCopy !== null && slide.copyVersion > 1)) && (
-            <div className="flex flex-wrap justify-center gap-4 text-sm font-medium text-[#007AFF]">
-              {slide.prevCopy !== null && slide.copyVersion > 1 && <button type="button" onClick={() => setShowDiff((v) => !v)}>{showDiff ? "Ocultar los cambios" : "Ver qué cambió"}</button>}
-              {slide.prevAssets.length > 0 && <button type="button" onClick={() => { setShowPrev((v) => !v); setImgIdx(0); }}>{showPrev ? "Ver la imagen actual" : "Ver la imagen anterior"}</button>}
+          {canCompare && (
+            <div className="flex justify-center">
+              <button type="button" onClick={() => setShowCompare((v) => !v)} aria-expanded={showCompare} className="rounded-full bg-[#007AFF]/10 px-4 py-2 text-sm font-semibold text-[#0058C7] dark:text-[#64A8FF]">{showCompare ? "Ocultar el antes y ahora" : "Ver qué cambió (Antes / Ahora)"}</button>
             </div>
           )}
-          {showDiff && slide.prevCopy !== null && (
-            <p className="card whitespace-pre-wrap text-[15px] leading-relaxed">
-              {diffWords(slide.prevCopy, slide.copy).map((p, i) => p.op === "del" ? <del key={i} className="rounded bg-[#FF3B30]/15 text-[#D70015] dark:text-[#FF6961]">{p.text}</del> : p.op === "ins" ? <ins key={i} className="rounded bg-[#34C759]/20 no-underline">{p.text}</ins> : <span key={i}>{p.text}</span>)}
-            </p>
-          )}
+          {showCompare && canCompare && <BeforeAfter prevCopy={slide.copyVersion > 1 ? slide.prevCopy : null} copy={slide.copy} prevAssets={slide.prevAssets} assets={slide.assets} />}
           <div data-tour="nav" className="flex items-center justify-between gap-3">
             <button type="button" className="btn-outline px-4 py-2.5" disabled={idx === 0} onClick={() => go(idx - 1)}><ChevronLeft size={16} /> Anterior</button>
             <span className="text-sm text-zinc-500">{slide.position} / {slides.length}</span>
@@ -473,6 +478,46 @@ export function ReviewViewerV2({ data, meId, whatsapp = null }: { data: ReviewDa
 
       <GuidedTour steps={TOUR} open={tour} onClose={() => setTour(false)} onFinish={finishTour} />
     </div>
+  );
+}
+
+/** Celebración breve y discreta (sin sonido). No se muestra si la persona pidió menos movimiento. */
+function Celebration() {
+  const colors = ["#34C759", "#007AFF", "#FF9500", "#AF52DE", "#FF2D55"];
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-64 overflow-hidden motion-reduce:hidden">
+      <style>{`@keyframes r311-fall{0%{transform:translateY(-20px) rotate(0);opacity:0}15%{opacity:1}100%{transform:translateY(240px) rotate(360deg);opacity:0}}`}</style>
+      {Array.from({ length: 22 }, (_, i) => (
+        <span key={i} className="absolute top-0 block h-2.5 w-1.5 rounded-sm" style={{ left: `${(i * 4.7 + 3) % 100}%`, backgroundColor: colors[i % colors.length], animation: `r311-fall ${1.8 + (i % 5) * 0.25}s ease-out ${(i % 7) * 0.12}s 1 both` }} />
+      ))}
+    </div>
+  );
+}
+
+/** «Pediste → Lo hicimos»: lo que el cliente pidió en la ronda anterior y lo que hizo el equipo. */
+function AskedDone({ items, canCompare, comparing, onCompare }: { items: CommentData[]; canCompare: boolean; comparing: boolean; onCompare: () => void }) {
+  return (
+    <section className="card space-y-3 border border-[#34C759]/30" aria-label="Pediste y lo hicimos">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold tracking-tight">Pediste <span className="text-zinc-400">→</span> Lo hicimos</h2>
+        {canCompare && <button type="button" onClick={onCompare} className="rounded-full bg-[#007AFF]/10 px-3.5 py-1.5 text-sm font-semibold text-[#0058C7] dark:text-[#64A8FF]">{comparing ? "Ocultar el antes y ahora" : "Ver el antes y ahora"}</button>}
+      </div>
+      <ul className="space-y-2.5">
+        {items.map((c) => (
+          <li key={c.id} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-stretch">
+            <div className="rounded-2xl bg-black/[0.04] p-3 text-sm dark:bg-white/[0.06]">
+              <p className="mb-0.5 text-xs font-semibold text-zinc-500">Pediste · {c.target === "COPY" ? "Texto" : "Imagen o video"}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""}</p>
+              <p className="whitespace-pre-wrap">{c.body}</p>
+            </div>
+            <span className="hidden items-center text-zinc-400 sm:flex" aria-hidden>→</span>
+            <div className="rounded-2xl bg-[#34C759]/10 p-3 text-sm">
+              <p className="mb-0.5 text-xs font-semibold text-[#248A3D] dark:text-[#30D158]">✔ Lo hicimos</p>
+              <p className="whitespace-pre-wrap">{c.resolvedNote?.trim() || "Ya hicimos tu cambio."}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

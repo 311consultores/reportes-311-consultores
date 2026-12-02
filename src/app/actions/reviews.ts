@@ -12,6 +12,7 @@ import { sendMail } from "@/lib/mailer";
 import { reviewAdjustedEmail, reviewPublishedEmail, tareaAsignadaEmail } from "@/lib/email-templates";
 import { wordsFor } from "@/lib/review-words";
 import { formatMx } from "@/lib/tasks-shared";
+import { notifyClientPeople } from "@/lib/review-notify";
 import { notifyUsers, taskManagerIds } from "@/lib/notifications";
 import { splitEmails, uniqueEmails, isEmail } from "@/lib/emails";
 import { fmtDate, isValidIsoDate } from "@/lib/finance";
@@ -201,6 +202,14 @@ export async function publishReview(reviewId: string): Promise<Res & { dryRun?: 
 
   await prisma.review.update({ where: { id: reviewId }, data: { status: "PUBLICADA", publishedAt: new Date(), round: 1 } });
   refresh(reviewId);
+
+  // Piloto: aviso dentro del portal (campanita) a las personas del cliente
+  if (full.client.newReviewUx) {
+    await notifyClientPeople(full.clientId, {
+      kind: "REVIEW_PUBLISHED", title: `Tienes ${full.slides.length} ${full.slides.length === 1 ? "publicación" : "publicaciones"} por revisar`,
+      body: `${full.title} · responde antes del ${fmtDate(full.respondBy)}`, link: `/revisiones/${full.id}`,
+    });
+  }
 
   // El aviso al cliente no debe impedir que la revisión quede publicada
   let dryRun = false;
@@ -552,6 +561,12 @@ export async function sendToClient(reviewId: string): Promise<Res & { dryRun?: b
     prisma.review.update({ where: { id: reviewId }, data: { status: "PUBLICADA", round: review.round + 1 } }),
   ]);
   refresh(reviewId);
+
+  if (full.client.newReviewUx) {
+    await notifyClientPeople(review.clientId, {
+      kind: "REVIEW_ADJUSTED", title: "Ya hicimos tus cambios", body: `${review.title} · entra para verlos y aprobar`, link: `/revisiones/${review.id}`,
+    });
+  }
 
   try {
     const logo = await readLogo311();
