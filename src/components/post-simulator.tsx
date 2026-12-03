@@ -23,8 +23,8 @@ const handle = (name: string) => name.normalize("NFD").replace(/[̀-ͯ]/g, "").t
  * Simulación de cómo se verá una publicación en Facebook o Instagram (feed cuadrado, vertical o historia).
  * Es referencial: el aspecto final puede variar ligeramente según el dispositivo.
  */
-export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, copy, assets, channel }: {
-  open: boolean; onClose: () => void; clientId: string; clientName: string; hasLogo: boolean; copy: string; assets: SimAsset[]; channel: string;
+export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, copy, assets, channel, inline }: {
+  open: boolean; onClose: () => void; inline?: boolean; clientId: string; clientName: string; hasLogo: boolean; copy: string; assets: SimAsset[]; channel: string;
 }) {
   const [network, setNetwork] = useState<Network>(channelsOf(channel)[0] === "INSTAGRAM" ? "INSTAGRAM" : "FACEBOOK");
   const [format, setFormat] = useState<Format>("SQUARE");
@@ -33,10 +33,10 @@ export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, co
   const [logoFailed, setLogoFailed] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open && !inline) return;
     setNetwork(channelsOf(channel)[0] === "INSTAGRAM" ? "INSTAGRAM" : "FACEBOOK");
     setIdx(0); setMore(false);
-  }, [open, channel]);
+  }, [open, channel, inline]);
 
   const ratio = FORMATS.find((f) => f.value === format)!.ratio;
   const isVideo = assets[0]?.type === "VIDEO";
@@ -73,8 +73,7 @@ export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, co
 
   const short = copy.length > 125 && !more;
 
-  return (
-    <Modal open={open} onClose={onClose} wide title="Así se vería publicado" subtitle={clientName}>
+  const body = (
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
           {(["FACEBOOK", "INSTAGRAM"] as const).map((n) => (
@@ -133,8 +132,9 @@ export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, co
           {format === "STORY" ? "En las historias el texto no se muestra debajo de la imagen: debe ir dentro del arte. " : ""}
           Simulación referencial: el aspecto final puede variar ligeramente según el dispositivo.
         </p>
-        <div className="flex justify-end"><button type="button" className="btn-outline" onClick={onClose}>Cerrar</button></div>
+        {!inline && <div className="flex justify-end"><button type="button" className="btn-outline" onClick={onClose}>Cerrar</button></div>}
       </div>
-    </Modal>
   );
+  if (inline) return body;
+  return <Modal open={open} onClose={onClose} wide title="Así se vería publicado" subtitle={clientName}>{body}</Modal>;
 }

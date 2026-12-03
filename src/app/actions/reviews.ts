@@ -13,6 +13,7 @@ import { reviewAdjustedEmail, reviewPublishedEmail, tareaAsignadaEmail } from "@
 import { wordsFor } from "@/lib/review-words";
 import { formatMx } from "@/lib/tasks-shared";
 import { notifyClientPeople } from "@/lib/review-notify";
+import { cmPanelIds, hasCmPanel } from "@/lib/cm-panel";
 import { notifyUsers, taskManagerIds } from "@/lib/notifications";
 import { splitEmails, uniqueEmails, isEmail } from "@/lib/emails";
 import { fmtDate, isValidIsoDate } from "@/lib/finance";
@@ -264,8 +265,14 @@ async function clientReview(reviewId: string) {
 
 /** La primera vez que el cliente pulsa «Iniciar revisión». */
 export async function startReview(reviewId: string): Promise<Res> {
-  const { review } = await clientReview(reviewId);
-  if (!review.startedAt) await prisma.review.update({ where: { id: reviewId }, data: { startedAt: new Date() } });
+  const { user, review } = await clientReview(reviewId);
+  if (!review.startedAt) {
+    await prisma.review.update({ where: { id: reviewId }, data: { startedAt: new Date() } });
+    // Aviso al equipo que usa el nuevo panel: el cliente ya abrió la revisión
+    const pilot = new Set(await cmPanelIds());
+    const to = (await teamRecipients(review)).filter((id) => pilot.has(id));
+    await notifyUsers(to, { actorId: user.id, kind: "REVIEW_STARTED", title: `${user.name} empezó a revisar «${review.title}»`, body: "El cliente ya abrió la revisión", link: `/revisiones/${review.id}` });
+  }
   refresh(reviewId);
   return { ok: true };
 }
@@ -499,11 +506,24 @@ export async function resolveComment(commentId: string, done: boolean, note?: st
   return { ok: true, pending: (await roundStatus(review)).pending };
 }
 
+/** Nuevo panel: al guardar el copy nuevo o aplicar el arte nuevo, los ajustes pedidos de ese tipo se marcan como hechos. */
+async function autoResolve(slide: { id: string; reviewId: string; review: { round: number } }, target: "COPY" | "ART", userId: string) {
+  if (!(await hasCmPanel(userId))) return;
+  const open = await prisma.reviewComment.findMany({ where: { slideId: slide.id, target, round: slide.review.round, sentAt: { not: null }, resolvedAt: null }, select: { id: true } });
+  if (open.length === 0) return;
+  const ids = open.map((c) => c.id);
+  await prisma.$transaction([
+    prisma.reviewComment.updateMany({ where: { id: { in: ids } }, data: { resolvedAt: new Date(), resolvedById: userId } }),
+    prisma.subtask.updateMany({ where: { reviewCommentId: { in: ids } }, data: { done: true, doneAt: new Date(), doneById: userId } }),
+  ]);
+  revalidatePath("/tareas");
+}
+
 /** Guarda una versión nueva del copy (la anterior queda en el historial). */
 export async function saveSlideCopy(slideId: string, text: string): Promise<Res> {
   const loaded = await adjustableSlide(slideId, "adjust");
   if ("error" in loaded) return { error: loaded.error };
-  const { slide } = loaded;
+  const { slide, user } = loaded;
   const next = text.trim();
   if (!next) return { error: "El copy no puede quedar vacío" };
   if (next.length > MAX_COPY) return { error: `El copy no puede pasar de ${MAX_COPY} caracteres` };
@@ -512,6 +532,7 @@ export async function saveSlideCopy(slideId: string, text: string): Promise<Res>
     prisma.reviewCopyVersion.create({ data: { slideId: slide.id, version: slide.copyVersion, text: slide.copy } }),
     prisma.reviewSlide.update({ where: { id: slide.id }, data: { copy: next, copyVersion: slide.copyVersion + 1 } }),
   ]);
+  await autoResolve(slide, "COPY", user.id);
   refresh(slide.reviewId);
   return { ok: true };
 }
@@ -520,9 +541,10 @@ export async function saveSlideCopy(slideId: string, text: string): Promise<Res>
 export async function applyNewArt(slideId: string): Promise<Res> {
   const loaded = await adjustableSlide(slideId, "adjust");
   if ("error" in loaded) return { error: loaded.error };
-  const { slide } = loaded;
+  const { slide, user } = loaded;
   if (!slide.assets.some((a) => a.version === slide.artVersion + 1)) return { error: "Primero sube el arte nuevo" };
   await prisma.reviewSlide.update({ where: { id: slide.id }, data: { artVersion: slide.artVersion + 1 } });
+  await autoResolve(slide, "ART", user.id);
   refresh(slide.reviewId);
   return { ok: true };
 }
@@ -583,4 +605,61 @@ export async function sendToClient(reviewId: string): Promise<Res & { dryRun?: b
     console.error("[revisiones] no se pudo avisar al cliente:", e);
     return { ok: true, error: "Los ajustes quedaron enviados al cliente en el portal, pero no se pudo mandar el correo. Avísale por WhatsApp." };
   }
+}
+
+// ---------- Nuevo panel del Content Manager ----------
+type SlideRow = { id: string; position: number; title: string | null; kind: string | null; channel: string; publishOn: string | null; copy: string; assets: { id: string; type: string; name: string }[] };
+
+/** Duplica un slide (copy, tipo, canales y título; sin arte ni fecha) y lo deja justo después del original. */
+export async function duplicateSlide(slideId: string): Promise<Res & { slide?: SlideRow }> {
+  let loaded;
+  try { loaded = await draftSlide(slideId); } catch (e) { return { error: (e as Error).message }; }
+  const { slide } = loaded;
+  const all = await prisma.reviewSlide.findMany({ where: { reviewId: slide.reviewId }, orderBy: { position: "asc" }, select: { id: true } });
+  const created = await prisma.reviewSlide.create({ data: { reviewId: slide.reviewId, position: all.length + 1, title: slide.title, kind: slide.kind, channel: slide.channel, copy: slide.copy } });
+  const order = all.map((s) => s.id);
+  order.splice(order.indexOf(slide.id) + 1, 0, created.id);
+  await prisma.$transaction(order.map((id, i) => prisma.reviewSlide.update({ where: { id }, data: { position: i + 1 } })));
+  refresh(slide.reviewId);
+  return { ok: true, slide: { id: created.id, position: order.indexOf(created.id) + 1, title: created.title, kind: created.kind, channel: created.channel, publishOn: null, copy: created.copy, assets: [] } };
+}
+
+/** Copia una revisión completa como borrador nuevo: textos, tipos y canales; sin arte, sin fechas y sin avisos al cliente. */
+export async function duplicateReview(reviewId: string): Promise<Res & { id?: string }> {
+  const { user, review } = await staffReview(reviewId);
+  if (!REVIEW_CREATORS.includes(user.role)) return { error: "No tienes permiso para duplicar revisiones" };
+  const slides = await prisma.reviewSlide.findMany({ where: { reviewId }, orderBy: { position: "asc" } });
+  const copy = await prisma.review.create({
+    data: {
+      clientId: review.clientId, projectId: review.projectId, title: `${review.title} (copia)`.slice(0, 191), copyUserId: review.copyUserId, artUserId: review.artUserId,
+      notifyEmails: review.notifyEmails, createdById: user.id,
+      slides: { create: slides.map((s, i) => ({ position: i + 1, title: s.title, kind: s.kind, channel: s.channel, copy: s.copy })) },
+    },
+  });
+  revalidatePath("/revisiones");
+  return { ok: true, id: copy.id };
+}
+
+/** Aplica el mismo canal, fecha o tipo a todos los slides de un borrador. */
+export async function applyToAll(reviewId: string, input: { channels?: string[]; publishOn?: string | null; kind?: string }): Promise<Res> {
+  const { review } = await staffReview(reviewId);
+  if (review.status !== "BORRADOR") return { error: "La revisión ya está publicada" };
+  const data: { channel?: string; publishOn?: Date | null; kind?: string } = {};
+  if (input.channels) {
+    const channels = CHANNELS.map((c) => c.value as string).filter((c) => input.channels!.includes(c));
+    if (channels.length === 0) return { error: "Marca al menos un canal (Facebook o Instagram)" };
+    data.channel = channels.join(",");
+  }
+  if (input.publishOn !== undefined) {
+    if (input.publishOn && !isValidIsoDate(input.publishOn)) return { error: "Fecha de publicación no válida" };
+    data.publishOn = input.publishOn ? new Date(`${input.publishOn}T12:00:00`) : null;
+  }
+  if (input.kind) {
+    if (!isSlideKind(input.kind)) return { error: "Tipo no válido" };
+    data.kind = input.kind;
+  }
+  if (Object.keys(data).length === 0) return { error: "Elige qué quieres aplicar a todas" };
+  await prisma.reviewSlide.updateMany({ where: { reviewId }, data });
+  refresh(reviewId);
+  return { ok: true };
 }
