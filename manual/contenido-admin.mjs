@@ -312,3 +312,6 @@ aplicarE23(secciones, "admin");
 
 import { aplicarE24 } from "./contenido-e24.mjs";
 aplicarE24(secciones);
+
+import { aplicarE26 } from "./contenido-e26.mjs";
+aplicarE26(secciones, "admin");
