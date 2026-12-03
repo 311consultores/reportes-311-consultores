@@ -344,6 +344,7 @@ enum InvoiceKind {
 enum InvoiceStatus {
   ENVIADA
   PAGADA // "Vencida" no se guarda: es una Enviada cuya fecha límite ya pasó
+  CANCELADA // no cuenta como pendiente, vencida ni ingreso (Evolutivo 26)
 }
 
 enum PaymentAccount {

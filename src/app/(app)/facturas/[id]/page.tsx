@@ -11,8 +11,7 @@ import { FilesPanel } from "../invoice-files";
 import { EditInvoiceForm } from "./edit-form";
 import { RevertButton } from "./revert-button";
 import { DeleteInvoice } from "./delete-invoice";
-import { PayButton } from "../pay-button";
-import { StatusPill } from "../status-pill";
+import { StatusSelect } from "../status-select";
 
 const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div><dt className="text-muted-foreground">{label}</dt><dd>{children}</dd></div>
@@ -30,6 +29,8 @@ function describe(action: string, details: string | null): string {
   if (action === "FILE_REPLACED") return `Reemplazó un archivo: ${d.previous} → ${d.name}`;
   if (action === "FILE_REMOVED") return `Quitó un archivo: ${d.name}`;
   if (action === "PAID") return `Marcó como pagada · ${accountLabel(d.account as never)} · cobro del ${d.collectedOn}`;
+  if (action === "CANCELED") return `Canceló el documento${d.was === "PAGADA" ? " · estaba pagado: el ingreso se canceló en todas las cajas" : ""}`;
+  if (action === "REACTIVATED") return `Reactivó el documento cancelado${d.reason ? ` · Motivo: ${d.reason}` : ""}`;
   if (action === "REVERTED") return `Revirtió el pago${d.reason ? ` · Motivo: ${d.reason}` : ""}`;
   if (action === "EDITED") {
     const b = (d.before ?? {}) as Record<string, unknown>;
@@ -72,7 +73,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             <h1 className="page-title">{KIND_LABEL[inv.kind]}{inv.number ? ` ${inv.number}` : ""}</h1>
             <p className="meta">{inv.client.companyName}{inv.rfc ? ` · ${inv.rfc}` : ""}</p>
           </div>
-          {st === "PAGADA" ? <StatusPill status={st} /> : <PayButton id={inv.id} kind={inv.kind} status={st} today={today} label={`${KIND_LABEL[inv.kind]} de ${inv.client.companyName}`} />}
+          <StatusSelect id={inv.id} kind={inv.kind} status={st} today={today} isAdmin={isAdmin} label={`${KIND_LABEL[inv.kind]} de ${inv.client.companyName}`} totalText={formatDecimal(inv.total)} />
         </div>
         <p className="text-sm">{inv.description}</p>
         <dl className="grid gap-3 text-sm md:grid-cols-4">
@@ -92,7 +93,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         </dl>
         <div className="flex flex-wrap items-center gap-3 border-t border-black/5 pt-4 dark:border-white/10">
           {inv.status === "PAGADA" && isAdmin && <RevertButton id={inv.id} />}
-          {inv.status === "PAGADA" && !isAdmin && <span className="meta">Un pago registrado solo lo puede revertir el Administrador.</span>}
+          {inv.status === "PAGADA" && !isAdmin && <span className="meta">Un pago registrado solo lo puede revertir o cancelar el Administrador.</span>}
+          {inv.status === "CANCELADA" && <span className="meta">Documento cancelado: no cuenta como pendiente, vencido ni ingreso.{isAdmin ? "" : " Solo el Administrador puede reactivarlo."}</span>}
           {inv.status === "ENVIADA" && <DeleteInvoice id={inv.id} isAdmin={isAdmin} alreadyPending={!!pending} />}
         </div>
       </div>

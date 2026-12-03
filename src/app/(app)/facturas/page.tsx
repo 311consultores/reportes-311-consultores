@@ -1,15 +1,33 @@
 import Link from "next/link";
-import { Download, Landmark, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Landmark, Plus } from "lucide-react";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { dateOnly, displayStatus, fmtDate, fmtDateTime, formatDecimal, KIND_LABEL, accountLabel, todayMx } from "@/lib/finance";
-import { filtersToWhere, invoiceScope, parseFilters, statusWhere } from "@/lib/invoices";
+import { filtersToWhere, invoiceOrderBy, invoiceScope, parseFilters, statusWhere, type InvoiceFilters } from "@/lib/invoices";
 import { InvoiceForm } from "./invoice-form";
-import { PayButton } from "./pay-button";
+import { StatusSelect } from "./status-select";
 import { StatusPill } from "./status-pill";
 
 const MAX_ROWS = 500;
+
+/** Título de columna que ordena la lista (en todo el listado, no solo en lo que se ve). Otro clic invierte el orden. */
+function SortTh({ id, label, f, className }: { id: Exclude<InvoiceFilters["orden"], "">; label: string; f: InvoiceFilters; className?: string }) {
+  const active = f.orden === id;
+  const nextDir = active && f.dir === "asc" ? "desc" : "asc";
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v && k !== "orden" && k !== "dir" && !(k === "fecha" && !f.mes)) qs.set(k, v);
+  qs.set("orden", id);
+  qs.set("dir", nextDir);
+  const Icon = !active ? ArrowUpDown : f.dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <th className={`th ${className ?? ""}`} aria-sort={active ? (f.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <Link href={`/facturas?${qs}`} className="inline-flex items-center gap-1 hover:text-foreground" title={`Ordenar por ${label.toLowerCase()}`}>
+        {label} <Icon size={12} className={active ? "text-[#007AFF]" : "opacity-40"} />
+      </Link>
+    </th>
+  );
+}
 
 const Kpi = ({ label, value, hint, tone }: { label: string; value: string; hint: string; tone?: "red" | "green" | "blue" }) => (
   <div className="card space-y-1">
@@ -34,12 +52,12 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     prisma.invoice.findMany({
       where,
       include: { client: { select: { companyName: true } }, files: { where: { removedAt: null }, orderBy: { createdAt: "asc" } } },
-      orderBy: [{ sentAt: "desc" }],
+      orderBy: invoiceOrderBy(f),
       take: MAX_ROWS,
     }),
     prisma.invoice.count({ where }),
     isClient ? Promise.resolve([]) : prisma.client.findMany({ select: { id: true, companyName: true, rfc: true }, orderBy: { companyName: "asc" } }),
-    isClient ? null : prisma.invoice.aggregate({ where: base, _sum: { total: true } }),
+    isClient ? null : prisma.invoice.aggregate({ where: { AND: [base, { status: { not: "CANCELADA" } }] }, _sum: { total: true } }), // las canceladas no se suman
     isClient ? null : prisma.invoice.aggregate({ where: { AND: [base, { status: "PAGADA" }] }, _sum: { total: true } }),
     isClient ? null : prisma.invoice.aggregate({ where: { AND: [base, { status: "ENVIADA", dueDate: { gte: t } }] }, _sum: { total: true } }),
     isClient ? null : prisma.invoice.aggregate({ where: { AND: [base, { status: "ENVIADA", dueDate: { lt: t } }] }, _sum: { total: true } }),
@@ -49,6 +67,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   for (const [k, v] of Object.entries(f)) if (v && !(k === "fecha" && !f.mes)) qs.set(k, v);
   const exportHref = `/api/facturas/export${qs.toString() ? `?${qs}` : ""}`;
   const filtered = !!(f.estado || f.tipo || f.cliente || f.mes || f.q);
+  const isAdmin = user.role === "ADMIN";
   const sum = (a: typeof facturado) => formatDecimal(a?._sum.total ?? 0);
 
   return (
@@ -62,7 +81,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
 
       {!isClient && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Kpi label="Facturado" value={sum(facturado)} hint="Todo lo registrado" />
+          <Kpi label="Facturado" value={sum(facturado)} hint="Todo lo registrado, sin canceladas" />
           <Kpi label="Cobrado" value={sum(cobrado)} hint="Documentos pagados" tone="green" />
           <Kpi label="Pendiente por cobrar" value={sum(pendiente)} hint="Enviadas dentro de su plazo" tone="blue" />
           <Kpi label="Vencido" value={sum(vencido)} hint="Enviadas con fecha límite pasada" tone="red" />
@@ -94,6 +113,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
             <option value="ENVIADA">Enviada</option>
             <option value="VENCIDA">Vencida</option>
             <option value="PAGADA">Pagada</option>
+            <option value="CANCELADA">Cancelada</option>
           </select>
         </div>
         <div>
@@ -133,18 +153,18 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       </form>
 
       <div className="card overflow-x-auto p-0">
-        <table className="w-full">
+        <table className="w-full" data-nosort>
           <thead className="border-b border-black/5 dark:border-white/10">
             <tr>
-              {!isClient && <th className="th">Envío</th>}
-              <th className="th">Documento</th>
-              {!isClient && <th className="th">Cliente</th>}
-              <th className="th">Descripción</th>
-              <th className="th text-right">Total</th>
-              <th className="th">Fecha límite</th>
-              <th className="th">Estatus</th>
+              {!isClient && <SortTh id="envio" label="Envío" f={f} />}
+              <SortTh id="documento" label="Documento" f={f} />
+              {!isClient && <SortTh id="cliente" label="Cliente" f={f} />}
+              <SortTh id="descripcion" label="Descripción" f={f} />
+              <SortTh id="total" label="Total" f={f} className="text-right" />
+              <SortTh id="limite" label="Fecha límite" f={f} />
+              <SortTh id="estatus" label="Estatus" f={f} />
               <th className="th">Archivos</th>
-              {!isClient && <th className="th">Cobro</th>}
+              {!isClient && <SortTh id="cobro" label="Cobro" f={f} />}
               {!isClient && <th className="th" />}
             </tr>
           </thead>
@@ -164,8 +184,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                   <td className="td whitespace-nowrap text-right text-sm font-medium">{formatDecimal(r.total)}</td>
                   <td className="td whitespace-nowrap text-sm">{fmtDate(r.dueDate)}</td>
                   <td className="td">
-                    {!isClient && st !== "PAGADA" ? (
-                      <PayButton id={r.id} kind={r.kind} status={st} today={today} label={`${KIND_LABEL[r.kind]} de ${r.client.companyName}`} />
+                    {!isClient ? (
+                      <StatusSelect id={r.id} kind={r.kind} status={st} today={today} isAdmin={isAdmin} label={`${KIND_LABEL[r.kind]} de ${r.client.companyName}`} totalText={formatDecimal(r.total)} />
                     ) : (
                       <StatusPill status={st} />
                     )}

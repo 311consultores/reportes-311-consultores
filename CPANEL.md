@@ -542,6 +542,19 @@ Pulsa **Save** y luego **Restart**. Abre https://reportes.311consultores.com e i
 - Los clientes que no son piloto siguen con el visor anterior.
 - **Manuales:** Editor v3.4, ADMINISTRADOR v2.4 y PROJECT 311 v2.4.
 
+### Evolutivo 25 (2 dic 2026) — Etapa 3 del panel de Revisiones (piloto)
+- **Sin migración nueva.** Solo se sube el código.
+- Comparación **Antes / Ahora** en cambios pedidos (texto, imágenes con deslizador en celular y video), tarjeta «Pediste → Lo hicimos», pantalla final con totales y celebración, campanita con avisos para clientes del piloto y recordatorio automático (se genera al abrir el portal, sin tareas programadas).
+- Solo afecta a clientes con el piloto activado.
+
+### Evolutivo 26 (3 dic 2026) — Estatus de facturas como lista (Enviada, Pagada, Cancelada) y columnas ordenables
+- **Migración nueva:** `20261202120000_evolutivo26a.sql` (en `database/migraciones/`). Se corre en phpMyAdmin → pestaña SQL.
+  - Para saber si ya se aplicó: `SHOW COLUMNS FROM Invoice LIKE 'status';` — si en «Type» aparece `enum('ENVIADA','PAGADA','CANCELADA')` ya está aplicada; no la repitas.
+- Subir `app.zip` (carpeta `app` adentro; se extrae en `reportes311/`), reiniciar la aplicación y abrir `/api/health`.
+- **Qué probar:** en Facturas, la lista desplegable del estatus; como Editor solo aparece «Cancelada» en documentos Enviados/Vencidos; como Admin, Pagada (con cuenta y fecha), cancelar un pagado (el ingreso se quita de las cajas), revertir y reactivar; clic en los títulos de las columnas para ordenar.
+- **Volver atrás:** restaurar la carpeta `app` del respaldo. La migración es compatible hacia atrás mientras no haya documentos Cancelados; si ya los hay, antes de volver cámbialos a Enviada.
+- **Manuales:** Editor v3.5, ADMINISTRADOR v2.5 y PROJECT 311 v2.5.
+
 ## 10. Respaldos
 
 - Base de datos: cPanel, *Backup*, o un *Cron Job* con `mysqldump`. Descarga una copia fuera del hosting con frecuencia.

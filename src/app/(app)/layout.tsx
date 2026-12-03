@@ -15,6 +15,7 @@ import { AppShell, type NavGroup } from "@/components/app-shell";
 import { Avatar } from "@/components/avatar";
 import { PwaRegister } from "@/components/pwa-register";
 import { NotificationBell } from "@/components/notification-bell";
+import { TableSorter } from "@/components/table-sorter";
 import { ensureReviewReminders } from "@/lib/review-notify";
 import { OverdueBanner } from "@/components/overdue-banner";
 import { LoanPrompt } from "@/components/loan-prompt";
@@ -153,6 +154,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <OverdueBanner count={overdue.count} total={formatDecimal(overdue.total ?? 0)} today={today} dismissed={bannerDismissed} />
       )}
       {children}
+      <TableSorter />
       {user.role !== "CLIENTE" && <PwaRegister />}
     </AppShell>
   );
