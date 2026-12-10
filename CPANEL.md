@@ -555,6 +555,14 @@ Pulsa **Save** y luego **Restart**. Abre https://reportes.311consultores.com e i
 - **Volver atrás:** restaurar la carpeta `app` del respaldo. La migración es compatible hacia atrás mientras no haya documentos Cancelados; si ya los hay, antes de volver cámbialos a Enviada.
 - **Manuales:** Editor v3.5, ADMINISTRADOR v2.5 y PROJECT 311 v2.5.
 
+### Evolutivo 27 (10 dic 2026) — Panel de Revisiones para el Content Manager (piloto por persona)
+- **Sin migración nueva.** Solo se sube el código (`app.zip` con la carpeta `app` adentro; se extrae en `reportes311/` para que quede `reportes311/app/server.js`).
+- **Activación:** Configuración → «Nuevo panel de Revisiones para el Content Manager (piloto)»: el Administrador marca a las personas (Administrador, Editor, PROJECT 311, TEAM 311). Se guarda en un ajuste existente; quien no esté marcado sigue con el panel de siempre.
+- **Qué incluye:** tablero «Mi día» (4 columnas), armado con vista previa en vivo, lista «Listo para publicar», subida rápida, tipo sugerido (editable), duplicar publicación y revisión, «Aplicar a todas», ajustes que se marcan como hechos al guardar copy o arte, aviso en la campanita cuando el cliente empieza a revisar y botón de recordatorio por WhatsApp a los 2 días.
+- **Qué probar:** activar tu usuario, ver «Mi día», crear una revisión con subida rápida, duplicar una publicación y revisar la lista «Listo para publicar».
+- **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar; no hay nada en la base de datos que deshacer (basta desmarcar a las personas para regresar al panel de siempre).
+- **Manuales:** Editor v3.6, ADMINISTRADOR v2.6 y PROJECT 311 v2.6.
+
 ## 10. Respaldos
 
 - Base de datos: cPanel, *Backup*, o un *Cron Job* con `mysqldump`. Descarga una copia fuera del hosting con frecuencia.

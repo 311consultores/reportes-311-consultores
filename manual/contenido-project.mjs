@@ -272,3 +272,6 @@ aplicarE24(secciones);
 
 import { aplicarE26 } from "./contenido-e26.mjs";
 aplicarE26(secciones, "project");
+
+import { aplicarE27 } from "./contenido-e27.mjs";
+aplicarE27(secciones, "project");
