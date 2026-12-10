@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, GripVertical, Plus, Send, Trash2, Upload, X } from "lucide-react";
-import { addSlide, deleteAsset, deleteSlide, moveAsset, publishReview, reorderSlides, saveSlide, updateReviewMeta } from "@/app/actions/reviews";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronUp, Copy as CopyIcon, GripVertical, Plus, Send, Trash2, Upload, X } from "lucide-react";
+import { addSlide, applyToAll, deleteAsset, deleteSlide, duplicateSlide, moveAsset, publishReview, reorderSlides, saveSlide, updateReviewMeta } from "@/app/actions/reviews";
+import { DuplicateReviewButton } from "../duplicate-review-button";
 import { ConsultantPicker, type TeamOption } from "@/components/consultant-picker";
 import { CopyEditor } from "@/components/copy-editor";
 import { DateInput } from "@/components/date-input";
@@ -19,12 +20,16 @@ import { cn } from "@/lib/utils";
 import type { AssetData, ReviewData, SlideData } from "./types";
 
 const MIME_BY_EXT: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime" };
+/** Tipo sugerido según el arte (el Content Manager puede cambiarlo). */
+const suggestKind = (assets: { type: string }[]) => (assets.length === 0 ? "" : assets[0].type === "VIDEO" ? "VIDEO" : assets.length > 1 ? "CARRUSEL" : "BANNER");
+type Info = { copy: boolean; art: number; kind: string };
+type Overrides = { nonce: number; channels?: string[]; publishOn?: string | null; kind?: string };
 const mimeOf = (f: File) => f.type || MIME_BY_EXT[f.name.split(".").pop()?.toLowerCase() ?? ""] || "";
 
 /** Armado de una revisión en borrador: datos generales, slides (copy + arte), orden y publicación al cliente. */
 type ClientOpt = { id: string; companyName: string; mainEmails: string; projects: { id: string; projectName: string; projectEmails: string }[] };
 
-export function ReviewBuilder({ data, team, clients }: { data: ReviewData; team: TeamOption[]; clients: ClientOpt[] }) {
+export function ReviewBuilder({ data, team, clients, cm = false }: { data: ReviewData; team: TeamOption[]; clients: ClientOpt[]; cm?: boolean }) {
   const router = useRouter();
   const { confirm } = useDialogs();
   const [slides, setSlides] = useState<SlideData[]>(data.slides);
@@ -157,7 +162,65 @@ export function ReviewBuilder({ data, team, clients }: { data: ReviewData; team:
     });
   }
 
-  const dirtyHint = useMemo(() => slides.length === 0, [slides.length]);
+  // ---- Nuevo panel: avance de cada publicación, lista «Listo para publicar», subida rápida y aplicar a todas ----
+  const [info, setInfo] = useState<Record<string, Info>>(() => Object.fromEntries(data.slides.map((s) => [s.id, { copy: !!s.copy.trim(), art: s.assets.length, kind: s.kind ?? "" }])));
+  const setSlideInfo = (id: string, i: Info) => setInfo((m) => (m[id] && m[id].copy === i.copy && m[id].art === i.art && m[id].kind === i.kind ? m : { ...m, [id]: i }));
+  const [over, setOver] = useState<Overrides>({ nonce: 0 });
+  const [all, setAll] = useState<{ channels: string[]; publishOn: string; kind: string }>({ channels: [], publishOn: "", kind: "" });
+  const [allMsg, setAllMsg] = useState<{ ok: boolean; text: string }>();
+  const [quick, setQuick] = useState<{ busy: boolean; text?: string; carousel: boolean }>({ busy: false, carousel: false });
+  const goTo = (id: string) => { setOpenId(id); setTimeout(() => document.getElementById(`slide-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
+  const missing = (f: (i: Info) => boolean) => slides.map((s, k) => (info[s.id] && f(info[s.id]) ? k + 1 : 0)).filter(Boolean);
+  const checks = [
+    { ok: slides.length > 0, text: "Hay al menos una publicación", fix: undefined as string | undefined },
+    ...[
+      { list: missing((i) => !i.copy), text: "Todas tienen su texto (copy)" },
+      { list: missing((i) => i.art === 0), text: "Todas tienen su arte (imagen o video)" },
+      { list: missing((i) => !i.kind), text: "Todas tienen su tipo (BANNER, VIDEO, CARRUSEL o AD)" },
+    ].map((c) => ({ ok: c.list.length === 0, text: c.list.length ? `${c.text} — falta en: ${c.list.join(", ")}` : c.text, fix: c.list.length ? slides[c.list[0] - 1]?.id : undefined })),
+    { ok: !!meta.respondBy, text: "Tiene la fecha límite de respuesta del cliente", fix: undefined },
+    { ok: splitEmails(meta.notifyEmails).length > 0, text: "Tiene los correos a los que se avisa", fix: undefined },
+    { ok: !!meta.copyUserId && !!meta.artUserId, text: "Tiene responsables de ajustes de copy y arte", fix: undefined },
+  ];
+  const ready = checks.every((c) => c.ok);
+
+  async function quickUpload(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    const list = Array.from(files);
+    const one = quick.carousel && list.every((f) => mimeOf(f).startsWith("image/")) ? [list] : list.map((f) => [f]);
+    setQuick((q) => ({ ...q, busy: true, text: undefined }));
+    let made = 0;
+    for (const group of one) {
+      const s = await addSlide(data.id);
+      const assets: AssetData[] = [];
+      for (const f of group) {
+        setQuick((q) => ({ ...q, text: `Subiendo ${f.name}…` }));
+        try {
+          const res = await fetch(`/api/revisiones/${data.id}/slides/${s.id}/assets`, { method: "POST", headers: { "content-type": mimeOf(f), "x-file-name": encodeURIComponent(f.name) }, body: f });
+          const j = (await res.json().catch(() => ({}))) as { id?: string; type?: string; name?: string; error?: string };
+          if (!res.ok || !j.id) { setQuick((q) => ({ ...q, text: `${f.name}: ${j.error ?? "no se pudo subir"}` })); break; }
+          assets.push({ id: j.id, type: j.type!, name: j.name ?? f.name });
+        } catch { setQuick((q) => ({ ...q, text: "No se pudo subir. Revisa tu conexión." })); break; }
+      }
+      const kind = suggestKind(assets);
+      if (kind) await saveSlide(s.id, { title: "", kind, copy: "", channels: ["FACEBOOK"], publishOn: null });
+      const slide: SlideData = { ...s, kind: kind || null, assets, status: "PENDIENTE", approvedByName: null, approvedAt: null, reopenedReason: null, copyVersion: 1, prevCopy: null, artVersion: 1, prevAssets: [], pendingAssets: [], comments: [] };
+      setSlides((prev) => [...prev, slide]);
+      made++;
+    }
+    setQuick((q) => ({ ...q, busy: false, text: made ? `Listo: ${made} publicación(es) creada(s). Escribe el copy de cada una.` : q.text }));
+  }
+
+  async function dup(id: string) {
+    const r = await duplicateSlide(id);
+    if (r.error || !r.slide) return setMsg({ ok: false, text: r.error ?? "No se pudo duplicar" });
+    const n = r.slide;
+    const slide: SlideData = { ...n, status: "PENDIENTE", approvedByName: null, approvedAt: null, reopenedReason: null, copyVersion: 1, prevCopy: null, artVersion: 1, prevAssets: [], pendingAssets: [], comments: [] };
+    setSlides((prev) => { const i = prev.findIndex((x) => x.id === id); const next = [...prev]; next.splice(i + 1, 0, slide); return next; });
+    setOpenId(n.id);
+  }
+
+  const dirtyHint = useMemo(() => (cm ? !ready : slides.length === 0), [cm, ready, slides.length]);
 
   return (
     <div className="space-y-6">
@@ -166,7 +229,10 @@ export function ReviewBuilder({ data, team, clients }: { data: ReviewData; team:
           <h1 className="page-title">{data.title}</h1>
           <p className="meta">{data.clientName} · {data.projectName} · <strong>Borrador</strong>: el cliente todavía no lo ve.</p>
         </div>
-        <button type="button" className="btn" onClick={publish} disabled={publishing || dirtyHint}><Send size={16} /> {publishing ? "Publicando…" : "Publicar al cliente"}</button>
+        <div className="flex flex-wrap items-center gap-2">
+          {cm && <DuplicateReviewButton id={data.id} />}
+          <button type="button" className="btn" onClick={publish} disabled={publishing || dirtyHint}><Send size={16} /> {publishing ? "Publicando…" : "Publicar al cliente"}</button>
+        </div>
       </div>
       {msg && <p className={cn("text-sm", msg.ok ? "text-[#248A3D]" : "text-destructive")}>{msg.text}</p>}
 
@@ -238,6 +304,65 @@ export function ReviewBuilder({ data, team, clients }: { data: ReviewData; team:
         </div>
       </section>
 
+      {cm && (
+        <section className="card space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold tracking-tight">Listo para publicar</h2>
+            <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", ready ? "bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]" : "bg-[#FF9500]/15 text-[#C93400] dark:text-[#FF9F0A]")}>{ready ? "Todo completo" : `Faltan ${checks.filter((c) => !c.ok).length} cosa(s)`}</span>
+          </div>
+          <ul className="space-y-1.5 text-sm">
+            {checks.map((c, i) => (
+              <li key={i} className="flex items-start gap-2">
+                <span className={cn("mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-white", c.ok ? "bg-[#34C759]" : "bg-[#FF9500]")}>{c.ok ? <Check size={11} /> : <span className="text-[10px] font-bold">!</span>}</span>
+                <span className={c.ok ? "text-zinc-500" : undefined}>{c.text}{!c.ok && c.fix && <> · <button type="button" className="font-medium text-[#007AFF]" onClick={() => goTo(c.fix!)}>Ir a la primera</button></>}{!c.ok && !c.fix && i > 3 && <> · <button type="button" className="font-medium text-[#007AFF]" onClick={() => setMetaOpen(true)}>Completar</button></>}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {cm && (
+        <section className="card space-y-3">
+          <h2 className="text-lg font-semibold tracking-tight">Subida rápida</h2>
+          <p className="meta">Arrastra o elige varias imágenes o videos de una vez: se crea una publicación por archivo y se sugiere su tipo (puedes cambiarlo).</p>
+          <label className={cn("flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-black/15 px-4 py-6 text-center text-sm text-zinc-500 hover:bg-black/[0.03] dark:border-white/20 dark:hover:bg-white/5", quick.busy && "pointer-events-none opacity-60")}
+            onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void quickUpload(e.dataTransfer.files); }}>
+            <Upload size={20} />{quick.busy ? "Subiendo…" : "Suelta aquí tus archivos o haz clic para elegirlos"}
+            <input type="file" className="hidden" multiple accept="image/jpeg,image/png,video/mp4,video/webm,video/quicktime" onChange={(e) => { void quickUpload(e.target.files); e.target.value = ""; }} />
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#007AFF]" checked={quick.carousel} onChange={(e) => setQuick((q) => ({ ...q, carousel: e.target.checked }))} /> Si son solo imágenes, juntarlas en un solo carrusel</label>
+          {quick.text && <p className="text-sm text-zinc-500">{quick.text}</p>}
+        </section>
+      )}
+
+      {cm && slides.length > 1 && (
+        <section className="card space-y-3">
+          <h2 className="text-lg font-semibold tracking-tight">Aplicar a todas las publicaciones</h2>
+          <p className="meta">Pon el mismo canal, fecha o tipo en todas de un jalón. Solo se aplica lo que llenes aquí.</p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <p className="label">Canales</p>
+              <div className="flex flex-wrap gap-3">{CHANNELS.map((c) => <label key={c.value} className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#007AFF]" checked={all.channels.includes(c.value)} onChange={(e) => setAll((a) => ({ ...a, channels: e.target.checked ? [...a.channels, c.value] : a.channels.filter((x) => x !== c.value) }))} /> {c.label}</label>)}</div>
+            </div>
+            <div><label className="label" htmlFor="all-date">Fecha de publicación</label><DateInput id="all-date" value={all.publishOn} onChange={(e) => setAll((a) => ({ ...a, publishOn: e.target.value }))} /></div>
+            <div>
+              <label className="label" htmlFor="all-kind">Tipo</label>
+              <select id="all-kind" className="input" value={all.kind} onChange={(e) => setAll((a) => ({ ...a, kind: e.target.value }))}><option value="">No cambiar</option>{SLIDE_KINDS.map((k) => <option key={k.value} value={k.value}>{k.value}</option>)}</select>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <button type="button" className="btn-outline" onClick={async () => {
+              const input = { ...(all.channels.length ? { channels: all.channels } : {}), ...(all.publishOn ? { publishOn: all.publishOn } : {}), ...(all.kind ? { kind: all.kind } : {}) };
+              const r = await applyToAll(data.id, input);
+              if (r.error) return setAllMsg({ ok: false, text: r.error });
+              setOver((o) => ({ nonce: o.nonce + 1, ...input }));
+              setAllMsg({ ok: true, text: "Aplicado a todas las publicaciones" });
+            }}>Aplicar a todas</button>
+            {allMsg && <span className={cn("text-sm", allMsg.ok ? "text-[#248A3D]" : "text-destructive")}>{allMsg.text}</span>}
+          </div>
+        </section>
+      )}
+
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold tracking-tight">Slides ({slides.length})</h2>
@@ -245,9 +370,10 @@ export function ReviewBuilder({ data, team, clients }: { data: ReviewData; team:
         </div>
         <p className="meta">Cada slide es una publicación: su copy y su arte (imagen, video o carrusel). Arrastra con el asa ⋮⋮ o usa las flechas para cambiar el orden.</p>
         {slides.map((s, i) => (
-          <div key={s.id} ref={(el) => { if (el) cards.current.set(s.id, el); else cards.current.delete(s.id); }} className={dragId === s.id ? "relative z-10 rounded-2xl opacity-90 shadow-[0_8px_30px_rgb(0,0,0,0.2)] ring-2 ring-[#007AFF]" : undefined}>
+          <div key={s.id} id={`slide-${s.id}`} ref={(el) => { if (el) cards.current.set(s.id, el); else cards.current.delete(s.id); }} className={dragId === s.id ? "relative z-10 rounded-2xl opacity-90 shadow-[0_8px_30px_rgb(0,0,0,0.2)] ring-2 ring-[#007AFF]" : "scroll-mt-4"}>
             <SlideCard
               reviewId={data.id} client={{ id: data.clientId, name: data.clientName, hasLogo: data.clientHasLogo }} slide={s} number={i + 1} open={dragId ? false : openId === s.id}
+              cm={cm} overrides={over} onInfo={(inf) => setSlideInfo(s.id, inf)} onDuplicate={() => void dup(s.id)}
               onToggle={() => setOpenId((cur) => (cur === s.id ? null : s.id))}
               onDeleted={() => setSlides((prev) => prev.filter((x) => x.id !== s.id))}
               reorder={slides.length > 1 ? { onGripDown: (e) => startDrag(s.id, e), up: () => step(s.id, -1), down: () => step(s.id, 1), isFirst: i === 0, isLast: i === slides.length - 1 } : undefined}
@@ -268,8 +394,8 @@ export function ReviewBuilder({ data, team, clients }: { data: ReviewData; team:
 
 type Reorder = { onGripDown: (e: React.PointerEvent) => void; up: () => void; down: () => void; isFirst: boolean; isLast: boolean };
 
-function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted, reorder }: {
-  reviewId: string; client: { id: string; name: string; hasLogo: boolean }; slide: SlideData; number: number; open: boolean; onToggle: () => void; onDeleted: () => void; reorder?: Reorder;
+function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted, reorder, cm, overrides, onInfo, onDuplicate }: {
+  cm: boolean; overrides: Overrides; onInfo: (i: Info) => void; onDuplicate: () => void; reviewId: string; client: { id: string; name: string; hasLogo: boolean }; slide: SlideData; number: number; open: boolean; onToggle: () => void; onDeleted: () => void; reorder?: Reorder;
 }) {
   const { confirm } = useDialogs();
   const [copy, setCopy] = useState(slide.copy);
@@ -286,17 +412,30 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
   const kind = artKind(assets);
   const toggleChannel = (c: string, on: boolean) => setChannels((list) => (on ? [...new Set([...list, c])] : list.filter((x) => x !== c)));
 
+  // Nuevo panel: informa al resumen «Listo para publicar», sugiere el tipo según el arte y aplica lo de «Aplicar a todas»
+  // Tipo: el que se eligió o, si no hay, el sugerido por el arte (nuevo panel)
+  const effKind = kindSel || (cm ? suggestKind(assets) : "");
+  const suggested = !kindSel && !!effKind;
+  const [seenNonce, setSeenNonce] = useState(overrides.nonce);
+  if (overrides.nonce !== seenNonce) {
+    setSeenNonce(overrides.nonce);
+    if (overrides.channels) setChannels(overrides.channels);
+    if (overrides.publishOn !== undefined) setPublishOn(overrides.publishOn ?? "");
+    if (overrides.kind) setKindSel(overrides.kind);
+  }
+  useEffect(() => { onInfo({ copy: !!copy.trim(), art: assets.length, kind: effKind }); }, [copy, assets.length, effKind]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Autoguardado: espera a que se deje de escribir
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     setState("saving");
     const t = setTimeout(async () => {
-      const r = await saveSlide(slide.id, { title, kind: kindSel, copy, channels, publishOn: publishOn || null });
+      const r = await saveSlide(slide.id, { title, kind: effKind, copy, channels, publishOn: publishOn || null });
       setState(r.error ? "error" : "saved");
       setErr(r.error);
     }, 900);
     return () => clearTimeout(t);
-  }, [copy, title, kindSel, channels, publishOn, slide.id]);
+  }, [copy, title, effKind, channels, publishOn, slide.id]);
 
   async function upload(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -350,7 +489,7 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
         )}
         <ReviewThumb asset={assets[0]} index={number - 1} className="h-11 w-11 shrink-0" />
         <button type="button" onClick={onToggle} aria-expanded={open} className="min-w-0 flex-1 text-left">
-          <span className="flex flex-wrap items-center gap-2 text-sm font-semibold tracking-tight">{slideName(number, title)} <SlideKindPill kind={kindSel} />{!kindSel && <span className="rounded-full bg-[#FF3B30]/10 px-2 py-0.5 text-[11px] font-medium text-[#D70015]">Falta el tipo</span>}</span>
+          <span className="flex flex-wrap items-center gap-2 text-sm font-semibold tracking-tight">{slideName(number, title)} <SlideKindPill kind={effKind} />{!effKind && <span className="rounded-full bg-[#FF3B30]/10 px-2 py-0.5 text-[11px] font-medium text-[#D70015]">Falta el tipo</span>}</span>
           <span className="block truncate text-xs text-zinc-500">{summary}</span>
         </button>
         <span className="shrink-0 text-xs text-muted-foreground">
@@ -358,6 +497,7 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
           {state === "saved" && "Guardado"}
           {state === "error" && <span className="text-destructive">Error al guardar</span>}
         </span>
+        {cm && <button type="button" aria-label="Duplicar la publicación" title="Duplicar (copia texto, tipo y canales; sin arte ni fecha)" className="rounded-lg p-1.5 text-zinc-500 hover:bg-black/5 dark:hover:bg-white/10" onClick={onDuplicate}><CopyIcon size={16} /></button>}
         <button type="button" aria-label="Eliminar el slide" className="rounded-lg p-1.5 text-[#FF3B30] hover:bg-[#FF3B30]/10" onClick={async () => {
           if (!(await confirm({ title: "Eliminar slide", message: "El slide y sus archivos se eliminan. Esta acción no se puede deshacer.", confirmLabel: "Eliminar", danger: true }))) return;
           const r = await deleteSlide(slide.id);
@@ -366,7 +506,8 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
         <button type="button" aria-label={open ? "Contraer" : "Abrir"} onClick={onToggle} className="rounded-lg p-1.5"><ChevronDown size={18} className={cn("text-zinc-500 transition-transform", !open && "-rotate-90")} /></button>
       </div>
 
-      <div className={cn("space-y-4 border-t border-black/5 px-4 py-4 dark:border-white/10", !open && "hidden")}>
+      <div className={cn("border-t border-black/5 px-4 py-4 dark:border-white/10", !open && "hidden", cm && open && "lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6")}>
+      <div className="min-w-0 space-y-4">
         <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
           <div>
             <label className="label" htmlFor={`title-${slide.id}`}>Título del slide (opcional)</label>
@@ -374,10 +515,11 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
           </div>
           <div>
             <label className="label" htmlFor={`kind-${slide.id}`}>Tipo (obligatorio)</label>
-            <select id={`kind-${slide.id}`} className="input" value={kindSel} onChange={(e) => setKindSel(e.target.value)}>
+            <select id={`kind-${slide.id}`} className="input" value={effKind} onChange={(e) => setKindSel(e.target.value)}>
               <option value="">Elige el tipo…</option>
               {SLIDE_KINDS.map((k) => <option key={k.value} value={k.value}>{k.value}</option>)}
             </select>
+            {suggested && <p className="mt-1 text-xs text-zinc-500">Sugerido según el arte; cámbialo si no es el correcto.</p>}
           </div>
         </div>
         <div>
@@ -430,9 +572,16 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
           <p className="mt-2 text-xs text-zinc-500">Imágenes JPG o PNG (hasta 8 MB cada una; varias forman un carrusel de hasta {MAX_ASSETS}) o un video MP4, WEBM o MOV (hasta 100 MB).</p>
           {progress && <p className="mt-1 text-sm text-zinc-500">{progress}</p>}
         </div>
-        {assets.length > 0 && <button type="button" className="btn-outline px-3.5 py-2 text-sm" onClick={() => setSim(true)}>Simular vista en redes</button>}
+        {!cm && assets.length > 0 && <button type="button" className="btn-outline px-3.5 py-2 text-sm" onClick={() => setSim(true)}>Simular vista en redes</button>}
         {err && <p className="text-sm text-destructive">{err}</p>}
-        <PostSimulator open={sim} onClose={() => setSim(false)} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={copy} assets={assets} channel={channels.join(",")} />
+        {!cm && <PostSimulator open={sim} onClose={() => setSim(false)} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={copy} assets={assets} channel={channels.join(",")} />}
+      </div>
+      {cm && open && (
+        <aside className="mt-4 lg:sticky lg:top-4 lg:mt-0">
+          <p className="label">Así se verá (vista previa en vivo)</p>
+          <PostSimulator inline open onClose={() => {}} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={copy} assets={assets} channel={channels.join(",")} />
+        </aside>
+      )}
       </div>
     </div>
   );

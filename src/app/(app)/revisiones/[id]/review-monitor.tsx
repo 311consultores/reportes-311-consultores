@@ -12,6 +12,7 @@ import { ReviewThumb } from "@/components/review-thumb";
 import { artKind, ART_KIND_LABEL, channelLabel, fmtSec, MAX_ASSETS, MAX_COPY, slideName, REVIEW_STATUS_LABEL, REVIEW_STATUS_STYLE, SLIDE_STATUS_LABEL, SLIDE_STATUS_STYLE } from "@/lib/reviews";
 import { cn } from "@/lib/utils";
 import { SendToClientModal } from "../send-to-client-modal";
+import { DuplicateReviewButton } from "../duplicate-review-button";
 import type { CommentData, ReviewData, SlideData } from "./types";
 
 const when = (iso: string) => new Date(iso).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -19,7 +20,7 @@ const MIME_BY_EXT: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jp
 const mimeOf = (f: File) => f.type || MIME_BY_EXT[f.name.split(".").pop()?.toLowerCase() ?? ""] || "";
 
 /** Seguimiento de una revisión publicada: estado de cada slide, comentarios del cliente y atención de los ajustes. */
-export function ReviewMonitor({ data, team, focusSlide }: { data: ReviewData; team: { id: string; name: string }[]; focusSlide?: string }) {
+export function ReviewMonitor({ data, team, focusSlide, cm = false, canDuplicate = false }: { data: ReviewData; team: { id: string; name: string }[]; focusSlide?: string; cm?: boolean; canDuplicate?: boolean }) {
   const router = useRouter();
   const { askReason } = useDialogs();
   const [error, setError] = useState<string>();
@@ -52,7 +53,10 @@ export function ReviewMonitor({ data, team, focusSlide }: { data: ReviewData; te
           <h1 className="page-title">{data.title}</h1>
           <p className="meta">{data.clientName} · {data.projectName}</p>
         </div>
-        <span className={cn("rounded-full px-3 py-1 text-sm font-medium", REVIEW_STATUS_STYLE[data.status])}>{REVIEW_STATUS_LABEL[data.status]}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          {canDuplicate && <DuplicateReviewButton id={data.id} />}
+          <span className={cn("rounded-full px-3 py-1 text-sm font-medium", REVIEW_STATUS_STYLE[data.status])}>{REVIEW_STATUS_LABEL[data.status]}</span>
+        </div>
       </div>
 
       <section className="card grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -72,7 +76,7 @@ export function ReviewMonitor({ data, team, focusSlide }: { data: ReviewData; te
         <section className="card flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-semibold tracking-tight">Ajustes de la ronda {data.round}</p>
-            <p className="meta">{roundComments.length - pending} de {roundComments.length} hechos. Corrige el copy o el arte de cada slide, marca el ajuste como hecho y envía todo al cliente.</p>
+            <p className="meta">{roundComments.length - pending} de {roundComments.length} hechos. {cm ? "Corrige el copy o el arte de cada publicación: al guardar el copy nuevo o usar el arte nuevo, sus ajustes se marcan como hechos solos. Cuando no quede ninguno, envía todo al cliente." : "Corrige el copy o el arte de cada slide, marca el ajuste como hecho y envía todo al cliente."}</p>
           </div>
           <button type="button" className="btn" onClick={() => setSendOpen(true)}><Send size={16} /> Enviar al cliente</button>
         </section>

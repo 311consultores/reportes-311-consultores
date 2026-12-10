@@ -4,8 +4,9 @@ import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { isoDate } from "@/lib/finance";
-import { reviewScope } from "@/lib/reviews";
+import { REVIEW_CREATORS, reviewScope } from "@/lib/reviews";
 import { getHelpWhatsapp } from "@/lib/review-help";
+import { hasCmPanel } from "@/lib/cm-panel";
 import { ReviewBuilder } from "./review-builder";
 import { ReviewMonitor } from "./review-monitor";
 import { ReviewViewer } from "./review-viewer";
@@ -64,6 +65,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
     return <ReviewViewer data={data} meId={user.id} />;
   }
 
+  const cm = await hasCmPanel(user.id);
   const team = await prisma.user.findMany({ where: { role: "TEAM_311", active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, photoUrl: true } });
   // Mientras es borrador se puede cambiar de cliente: se ofrece el catálogo completo
   const clients = r.status === "BORRADOR"
@@ -72,7 +74,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   return (
     <div className="max-w-5xl space-y-6">
       <Link href="/revisiones" className="btn-outline inline-flex"><ArrowLeft size={16} /> Revisiones</Link>
-      {r.status === "BORRADOR" ? <ReviewBuilder data={data} team={team} clients={clients} /> : <ReviewMonitor data={data} team={team} focusSlide={focus} />}
+      {r.status === "BORRADOR" ? <ReviewBuilder data={data} team={team} clients={clients} cm={cm} /> : <ReviewMonitor data={data} team={team} focusSlide={focus} cm={cm} canDuplicate={cm && REVIEW_CREATORS.includes(user.role)} />}
     </div>
   );
 }

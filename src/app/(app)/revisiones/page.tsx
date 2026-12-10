@@ -9,6 +9,9 @@ import { ReviewThumb } from "@/components/review-thumb";
 import { cn } from "@/lib/utils";
 import { getHelpWhatsapp } from "@/lib/review-help";
 import { ClientHome } from "./client-home";
+import { hasCmPanel, nowMs } from "@/lib/cm-panel";
+import { getBaseUrl } from "@/lib/base-url";
+import { MyDay, type DayReview } from "./my-day";
 
 export const metadata = { title: "Revisiones | Portal de Operaciones" };
 
@@ -38,7 +41,9 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
   }
   if (!["ADMIN", "EDITOR", "PROJECT_311", "TEAM_311"].includes(user.role)) return null;
 
-  const estado = String((await searchParams).estado ?? "todas");
+  const sp = await searchParams;
+  if ((await hasCmPanel(user.id)) && sp.vista !== "lista") return <CmBoard user={user} />;
+  const estado = String(sp.estado ?? "todas");
   const where: Prisma.ReviewWhereInput = { ...reviewScope(user), ...(estado !== "todas" && estado in REVIEW_STATUS_LABEL ? { status: estado as ReviewStatus } : {}) };
   const reviews = await prisma.review.findMany({ where, include, orderBy: { updatedAt: "desc" }, take: 200 });
   const counts = await prisma.review.groupBy({ by: ["status"], where: reviewScope(user), _count: true });
@@ -139,6 +144,47 @@ async function ClientList({ user, tab }: { user: Awaited<ReturnType<typeof requi
         })}
         {list.length === 0 && <p className="card meta sm:col-span-2 xl:col-span-3">No hay revisiones en esta sección.</p>}
       </div>
+    </div>
+  );
+}
+
+async function CmBoard({ user }: { user: Awaited<ReturnType<typeof requireUser>> }) {
+  const scope = reviewScope(user);
+  const reviews = await prisma.review.findMany({
+    where: { OR: [{ ...scope, status: { in: ["BORRADOR", "PUBLICADA", "EN_AJUSTES"] } }, { ...scope, status: "APROBADA", approvedAt: { gte: new Date(nowMs() - 30 * 86_400_000) } }] },
+    orderBy: { updatedAt: "desc" }, take: 120,
+    include: {
+      client: { select: { companyName: true } }, project: { select: { projectName: true } },
+      slides: { orderBy: { position: "asc" }, select: { id: true, status: true, copy: true, kind: true, assets: { orderBy: { position: "asc" }, take: 1, select: { id: true, type: true } } } },
+    },
+  });
+  const adjusting = reviews.filter((r) => r.status === "EN_AJUSTES");
+  const open = adjusting.length
+    ? await prisma.reviewComment.findMany({ where: { reviewId: { in: adjusting.map((r) => r.id) }, sentAt: { not: null }, resolvedAt: null }, select: { reviewId: true, round: true } })
+    : [];
+  const base = await getBaseUrl();
+  const rows: DayReview[] = reviews.map((r) => ({
+    id: r.id, title: r.title, status: r.status, round: r.round, clientName: r.client.companyName, projectName: r.project.projectName,
+    respondBy: r.respondBy, publishedAt: r.publishedAt, startedAt: r.startedAt, approvedAt: r.approvedAt,
+    mine: r.copyUserId === user.id || r.artUserId === user.id,
+    waitingDays: r.status === "PUBLICADA" && r.publishedAt ? Math.floor((nowMs() - r.publishedAt.getTime()) / 86_400_000) : 0,
+    late: r.status === "PUBLICADA" && !!r.respondBy && r.respondBy.getTime() < nowMs() - 86_400_000,
+    slides: r.slides, pendingAdjusts: open.filter((c) => c.reviewId === r.id && c.round === r.round).length,
+    waText: `¡Hola Equipo ${r.client.companyName}! Les recordamos que ${r.title} está esperando su revisión${r.respondBy ? ` (fecha límite: ${fmtDate(r.respondBy)})` : ""}. Pueden revisarla aquí: ${base}/revisiones/${r.id}`,
+  }));
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="page-title">Mi día</h1>
+          <p className="meta">Lo que toca hacer hoy en cada revisión, de izquierda a derecha.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/revisiones?vista=lista" className="btn-outline">Ver como lista</Link>
+          {REVIEW_CREATORS.includes(user.role) && <Link href="/revisiones/nueva" className="btn"><Plus size={16} /> Nueva revisión</Link>}
+        </div>
+      </div>
+      <MyDay reviews={rows} canCreate={REVIEW_CREATORS.includes(user.role)} />
     </div>
   );
 }
