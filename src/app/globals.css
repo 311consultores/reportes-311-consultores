@@ -148,3 +148,9 @@ th[data-sortable]:hover { color: var(--foreground, inherit); }
 th[data-sortable]::after { content: "↕"; margin-left: 0.35rem; font-size: 0.7rem; opacity: 0.35; }
 th[data-sortable][aria-sort="ascending"]::after { content: "↑"; opacity: 1; color: #007aff; }
 th[data-sortable][aria-sort="descending"]::after { content: "↓"; opacity: 1; color: #007aff; }
+
+/* Banner de cumpleaños */
+.bday { background: linear-gradient(120deg, #AF52DE 0%, #FF2D92 55%, #FF9500 100%); }
+.bday-confetti i { position: absolute; top: -10%; font-style: normal; opacity: 0.85; animation: bday-fall 6s linear infinite; }
+@keyframes bday-fall { 0% { transform: translateY(0) rotate(0deg); opacity: 0; } 10% { opacity: 0.9; } 100% { transform: translateY(340px) rotate(240deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bday-confetti i { animation: none; top: 8%; } }

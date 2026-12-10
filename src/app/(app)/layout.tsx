@@ -16,6 +16,8 @@ import { Avatar } from "@/components/avatar";
 import { PwaRegister } from "@/components/pwa-register";
 import { NotificationBell } from "@/components/notification-bell";
 import { TableSorter } from "@/components/table-sorter";
+import { CHANGELOG } from "@/lib/changelog";
+import { BirthdayBanner } from "@/components/birthday-banner";
 import { OverdueBanner } from "@/components/overdue-banner";
 import { LoanPrompt } from "@/components/loan-prompt";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -42,6 +44,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ]);
   const linked = await getLinkedAccount(user.id, user.role); // cuenta con la que se puede cambiar de perfil (solo si hay vínculo con un ADMINISTRADOR)
   const today = todayMx();
+  let hasNews = false;
+  if (user.role === "ADMIN" || user.role === "EDITOR") {
+    const seen = (await prisma.user.findUnique({ where: { id: user.id }, select: { changelogSeenAt: true } }))?.changelogSeenAt;
+    const latest = new Date(CHANGELOG[0].date + "T00:00:00").getTime();
+    hasNews = !seen || seen.getTime() < latest;
+  }
   const bannerDismissed = (await cookies()).get(OVERDUE_COOKIE)?.value === today;
 
   // Menú por rol: Operación, Administración y (abajo) Configuración
@@ -54,6 +62,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ...(!isProject ? [{ href: "/", label: "Reportes", icon: "reportes" as const, badge: pendingEdits }] : []),
         ...(user.role !== "CLIENTE" ? [{ href: "/revisiones", label: "Revisiones", icon: "revisiones" as const, badge: reviewBadge }] : []),
         ...(user.role !== "CLIENTE" ? [{ href: "/baul", label: "Baúl", icon: "baul" as const }, { href: "/retas", label: "Las Retas", icon: "retas" as const }] : []),
+        ...(user.role === "ADMIN" || user.role === "EDITOR" ? [{ href: "/novedades", label: "Novedades", icon: "novedades" as const, dot: hasNews }] : []),
         ...(isOps || isProject ? [{ href: "/meta", label: "Campañas Meta", icon: "meta" as const }] : []),
         ...(isOps || isProject ? [{ href: "/clientes", label: "Clientes y proyectos", icon: "clientes" as const }] : []),
         ...(isTeam ? [{ href: "/reembolsos", label: "Reembolsos", icon: "reembolsos" as const }] : []),
@@ -143,6 +152,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <AppShell brand={brand} groups={groups} bottomGroups={bottomGroups} footer={footer}>
+      {user.role !== "CLIENTE" && <BirthdayBanner meId={user.id} />}
       {isAdmin && <LoanPrompt />}
       {overdue.count > 0 && (
         <OverdueBanner count={overdue.count} total={formatDecimal(overdue.total ?? 0)} today={today} dismissed={bannerDismissed} />
