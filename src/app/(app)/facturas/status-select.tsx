@@ -21,8 +21,8 @@ export function targetsFor(status: DisplayStatus, isAdmin: boolean): Target[] {
 
 /** El estatus de la factura o recibo como lista desplegable (Administrador y Editor). Si no hay nada que elegir, se muestra la etiqueta. */
 export function StatusSelect({
-  id, kind, status, today, label, totalText, isAdmin,
-}: { id: string; kind: InvoiceKind; status: DisplayStatus; today: string; label?: string; totalText?: string; isAdmin: boolean }) {
+  id, kind, status, today, label, balance, isAdmin,
+}: { id: string; kind: InvoiceKind; status: DisplayStatus; today: string; label?: string; balance: number; isAdmin: boolean }) {
   const router = useRouter();
   const { confirm, askReason } = useDialogs();
   const [payOpen, setPayOpen] = useState(false);
@@ -79,10 +79,10 @@ export function StatusSelect({
         style={{ backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center", backgroundSize: "12px", backgroundImage: "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888888' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>\")" }}
       >
         <option value="" disabled hidden>{STATUS_LABEL[status]}</option>
-        {targets.map((t) => <option key={t} value={t} className="text-foreground">{status === "PAGADA" && t === "ENVIADA" ? "Enviada (revertir pago)" : status === "CANCELADA" && t === "ENVIADA" ? "Enviada (reactivar)" : STATUS_LABEL[t]}</option>)}
+        {targets.map((t) => <option key={t} value={t} className="text-foreground">{status === "PAGADA" && t === "ENVIADA" ? "Enviada (revertir pago)" : status === "CANCELADA" && t === "ENVIADA" ? "Enviada (reactivar)" : t === "PAGADA" ? "Pagada / abono" : STATUS_LABEL[t]}</option>)}
       </select>
       {error && <span className="max-w-[18rem] text-xs text-destructive">{error}</span>}
-      <PayDialog id={id} kind={kind} today={today} label={label} totalText={totalText} open={payOpen} onClose={() => setPayOpen(false)} />
+      <PayDialog id={id} kind={kind} today={today} label={label} balance={balance} open={payOpen} onClose={() => setPayOpen(false)} />
     </span>
   );
 }

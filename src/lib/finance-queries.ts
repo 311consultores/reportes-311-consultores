@@ -27,10 +27,14 @@ export async function getFlow(mes: string): Promise<{ rows: FlowRow[]; income: n
   const range = mes ? monthRange(mes, "date") : null;
   const dateWhere = range ? { occurredOn: range } : {};
 
-  const [paid, directIncomes, expenses, movements, loans, loanPayments] = await Promise.all([
+  const [paid, payments, directIncomes, expenses, movements, loans, loanPayments] = await Promise.all([
     prisma.invoice.findMany({
-      where: { status: "PAGADA", ...(range ? { collectedOn: range } : {}) },
+      where: { status: "PAGADA", payments: { none: {} }, ...(range ? { collectedOn: range } : {}) }, // cobros completos de antes de los abonos
       include: { client: { select: { companyName: true } } },
+    }),
+    prisma.invoicePayment.findMany({
+      where: { voidedAt: null, invoice: { status: { not: "CANCELADA" } }, ...(range ? { collectedOn: range } : {}) },
+      include: { invoice: { include: { client: { select: { companyName: true } } } } },
     }),
     prisma.directIncome.findMany({ where: dateWhere }),
     prisma.expense.findMany({ where: dateWhere }),
@@ -53,6 +57,18 @@ export async function getFlow(mes: string): Promise<{ rows: FlowRow[]; income: n
       key: `i-${i.id}`, date: i.collectedOn ?? i.paidAt ?? i.sentAt, type: "Ingreso", cents: c, voided: false, href: `/facturas/${i.id}`,
       concept: `${KIND_LABEL[i.kind]}${i.number ? ` ${i.number}` : ""} · ${i.client.companyName}`,
       detail: `${accountLabel(i.account)}${i.isSoftware ? " · Software" : ""} · ${i.description}`,
+    });
+  }
+  // Abonos y cobros registrados desde los abonos: cada uno cuenta en su fecha de cobro
+  for (const p of payments) {
+    const c = decimalToCents(p.amount);
+    income += c;
+    if (p.invoice.kind === "FACTURA") incomeInvoices += c;
+    else incomeReceipts += c;
+    rows.push({
+      key: `p-${p.id}`, date: p.collectedOn, type: "Ingreso", cents: c, voided: false, href: `/facturas/${p.invoiceId}`,
+      concept: `${KIND_LABEL[p.invoice.kind]}${p.invoice.number ? ` ${p.invoice.number}` : ""} · ${p.invoice.client.companyName}`,
+      detail: `${accountLabel(p.account)}${p.invoice.isSoftware ? " · Software" : ""} · ${p.invoice.description}`,
     });
   }
   // Ingresos directos a una caja (no pasan por el reparto de un cobro): cuentan como ingreso mientras no estén anulados
@@ -105,12 +121,19 @@ export async function getFlow(mes: string): Promise<{ rows: FlowRow[]; income: n
 /** Acumulado de facturas y recibos por estatus (todo el historial). */
 export async function getReceivables() {
   const today = dateOnly(todayMx());
-  const sum = async (where: Prisma.InvoiceWhereInput) => decimalToCents((await prisma.invoice.aggregate({ where, _sum: { total: true } }))._sum.total ?? 0);
-  const row = async (kind: "FACTURA" | "RECIBO") => ({
-    paid: await sum({ kind, status: "PAGADA" }),
-    pending: await sum({ kind, status: "ENVIADA", dueDate: { gte: today } }),
-    overdue: await sum({ kind, status: "ENVIADA", dueDate: { lt: today } }),
-  });
+  const sumPaid = async (kind: "FACTURA" | "RECIBO") => decimalToCents((await prisma.invoice.aggregate({ where: { kind, status: "PAGADA" }, _sum: { total: true } }))._sum.total ?? 0);
+  const open = await prisma.invoice.findMany({ where: { status: "ENVIADA" }, select: { kind: true, total: true, dueDate: true, payments: { where: { voidedAt: null }, select: { amount: true } } } });
+  const row = async (kind: "FACTURA" | "RECIBO") => {
+    let pending = 0, overdue = 0, abonos = 0;
+    for (const o of open) {
+      if (o.kind !== kind) continue;
+      const ab = o.payments.reduce((a, p) => a + decimalToCents(p.amount), 0);
+      abonos += ab;
+      const saldo = decimalToCents(o.total) - ab;
+      if (o.dueDate.getTime() >= today.getTime()) pending += saldo; else overdue += saldo;
+    }
+    return { paid: (await sumPaid(kind)) + abonos, pending, overdue };
+  };
   return { FACTURA: await row("FACTURA"), RECIBO: await row("RECIBO") };
 }
 
