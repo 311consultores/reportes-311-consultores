@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 import type { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -8,8 +9,8 @@ import { clientView, REVIEW_CREATORS, REVIEW_STATUS_LABEL, REVIEW_STATUS_STYLE, 
 import { ReviewThumb } from "@/components/review-thumb";
 import { cn } from "@/lib/utils";
 import { getHelpWhatsapp } from "@/lib/review-help";
-import { ClientHome } from "./client-home";
-import { hasCmPanel, nowMs } from "@/lib/cm-panel";
+import { nowMs } from "@/lib/cm-panel";
+import { ensureAllReviewAccess } from "@/lib/review-access";
 import { getBaseUrl } from "@/lib/base-url";
 import { MyDay, type DayReview } from "./my-day";
 
@@ -27,22 +28,12 @@ const Chip = ({ text, style }: { text: string; style: string }) => <span classNa
 
 export default async function ReviewsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
-  if (user.role === "CLIENTE") {
-    // Piloto: los clientes con el nuevo diseño activado ven «Mis revisiones»; los demás, la lista de siempre
-    const pilot = await prisma.client.count({ where: { id: { in: user.clientAccess.map((c) => c.clientId) }, newReviewUx: true } });
-    if (pilot > 0) {
-      const reviews = await prisma.review.findMany({
-        where: reviewScope(user), orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-        include: { client: { select: { companyName: true } }, project: { select: { projectName: true } }, slides: { orderBy: { position: "asc" }, select: { id: true, status: true, assets: { orderBy: { position: "asc" }, take: 1, select: { id: true, type: true } } } } },
-      });
-      return <ClientHome reviews={reviews} whatsapp={await getHelpWhatsapp("Hola, tengo una duda con mi revisión de publicaciones.")} />;
-    }
-    return <ClientList user={user} tab={String((await searchParams).tab ?? "pendientes")} />;
-  }
+  if (user.role === "CLIENTE") redirect("/r"); // los clientes entran a sus revisiones con el código de 4 números
   if (!["ADMIN", "EDITOR", "PROJECT_311", "TEAM_311"].includes(user.role)) return null;
 
   const sp = await searchParams;
-  if ((await hasCmPanel(user.id)) && sp.vista !== "lista") return <CmBoard user={user} />;
+  await ensureAllReviewAccess(); // las revisiones que ya existían reciben su código la primera vez
+  if (sp.vista !== "lista") return <CmBoard user={user} />;
   const estado = String(sp.estado ?? "todas");
   const where: Prisma.ReviewWhereInput = { ...reviewScope(user), ...(estado !== "todas" && estado in REVIEW_STATUS_LABEL ? { status: estado as ReviewStatus } : {}) };
   const reviews = await prisma.review.findMany({ where, include, orderBy: { updatedAt: "desc" }, take: 200 });
@@ -57,7 +48,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
           <h1 className="page-title">Revisiones</h1>
           <p className="meta">Parrillas de copys y artes que el cliente revisa y aprueba desde su panel.</p>
         </div>
-        {REVIEW_CREATORS.includes(user.role) && <Link href="/revisiones/nueva" className="btn"><Plus size={16} /> Nueva revisión</Link>}
+        <div className="flex flex-wrap gap-2"><Link href="/revisiones" className="btn-outline">Ver «Mi día»</Link>{REVIEW_CREATORS.includes(user.role) && <Link href="/revisiones/nueva" className="btn"><Plus size={16} /> Nueva revisión</Link>}</div>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -93,56 +84,6 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
             {reviews.length === 0 && <tr><td colSpan={8} className="td py-10 text-center text-zinc-500">Todavía no hay revisiones en esta vista.</td></tr>}
           </tbody>
         </table>
-      </div>
-    </div>
-  );
-}
-
-async function ClientList({ user, tab }: { user: Awaited<ReturnType<typeof requireUser>>; tab: string }) {
-  const all = await prisma.review.findMany({ where: reviewScope(user), include, orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }] });
-  const groups = { pendientes: all.filter((r) => r.status === "PUBLICADA"), ajustes: all.filter((r) => r.status === "EN_AJUSTES"), aprobadas: all.filter((r) => r.status === "APROBADA") };
-  const key = tab in groups ? (tab as keyof typeof groups) : "pendientes";
-  const list = groups[key];
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="page-title">Revisiones</h1>
-        <p className="meta">Aquí revisas los copys y artes que preparamos para tus redes sociales.</p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {([["pendientes", "Por revisar"], ["ajustes", "En ajustes"], ["aprobadas", "Aprobadas"]] as const).map(([k, label]) => (
-          <Link key={k} href={`/revisiones?tab=${k}`} className={cn("rounded-full border px-3.5 py-1.5 text-sm", key === k ? "border-transparent bg-foreground text-background" : "border-black/10 dark:border-white/15")}>{label} · {groups[k].length}</Link>
-        ))}
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {list.map((r) => {
-          const v = clientView(r);
-          const done = r.slides.filter((s) => s.status === "APROBADO").length;
-          return (
-            <article key={r.id} className="card flex flex-col gap-3">
-              <div className="grid grid-cols-3 gap-1.5">
-                {[0, 1, 2].map((i) => <ReviewThumb key={i} asset={r.slides[i]?.assets[0]} index={i} className="h-16" />)}
-              </div>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0"><h2 className="truncate font-semibold tracking-tight">{r.title}</h2><p className="meta truncate">{r.project.projectName}</p></div>
-                <Chip text={v.label} style={v.style} />
-              </div>
-              <div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-black/5 dark:bg-white/10"><div className="h-full rounded-full bg-[#34C759]" style={{ width: `${r.slides.length ? (done / r.slides.length) * 100 : 0}%` }} /></div>
-                <p className="mt-1 text-xs text-zinc-500">{r.slides.length} slide(s) · {done} aprobado(s){r.round > 1 ? ` · Ronda ${r.round}` : ""}</p>
-              </div>
-              <div className="mt-auto flex items-center justify-between gap-3">
-                <span className="meta">{r.status === "PUBLICADA" && r.respondBy ? <>Responder antes del <strong className="text-foreground">{fmtDate(r.respondBy)}</strong></> : ""}</span>
-                <span className="flex gap-2">
-                  {r.status === "APROBADA" && <a href={`/api/revisiones/${r.id}/pdf`} className="btn-outline px-3.5 py-2 text-sm">PDF</a>}
-                  <Link href={`/revisiones/${r.id}`} className={cn("px-3.5 py-2 text-sm", r.status === "PUBLICADA" ? "btn" : "btn-outline")}>{v.button}</Link>
-                </span>
-              </div>
-            </article>
-          );
-        })}
-        {list.length === 0 && <p className="card meta sm:col-span-2 xl:col-span-3">No hay revisiones en esta sección.</p>}
       </div>
     </div>
   );

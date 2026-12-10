@@ -16,7 +16,6 @@ import { Avatar } from "@/components/avatar";
 import { PwaRegister } from "@/components/pwa-register";
 import { NotificationBell } from "@/components/notification-bell";
 import { TableSorter } from "@/components/table-sorter";
-import { ensureReviewReminders } from "@/lib/review-notify";
 import { OverdueBanner } from "@/components/overdue-banner";
 import { LoanPrompt } from "@/components/loan-prompt";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -29,11 +28,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const isProject = user.role === "PROJECT_311"; // gestiona tareas; sin reportes ni administración
   const reviewsTasks = isOps || isProject;
 
-  // Piloto: el cliente con el nuevo diseño de Revisiones también tiene su campanita de avisos
-  const clientIds = user.role === "CLIENTE" ? user.clientAccess.map((c) => c.clientId) : [];
-  const clientPilot = clientIds.length > 0 && (await prisma.client.count({ where: { id: { in: clientIds }, newReviewUx: true } })) > 0;
-  if (clientPilot) await ensureReviewReminders(user.id, clientIds);
-
   const [pendingDeletions, pendingEdits, pendingRegistrations, hasLogo, overdue, tasksToReview, unreadNotifications, reviewBadge, pendingReimb] = await Promise.all([
     isAdmin ? prisma.deletionRequest.count({ where: { status: "PENDIENTE" } }) : Promise.resolve(0), // las de edición se suman en el globo del Log
     isOps ? prisma.editRequest.count({ where: { status: "PENDIENTE" } }) : Promise.resolve(0),
@@ -41,9 +35,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     getLogo311Key().then((k) => !!k).catch(() => false),
     isOps ? overdueSummary() : Promise.resolve({ count: 0, total: null }),
     reviewsTasks ? prisma.task.count({ where: { status: "PARA_REVISAR" } }) : Promise.resolve(0), // tareas esperando revisión
-    user.role !== "CLIENTE" || clientPilot ? prisma.notification.count({ where: { userId: user.id, readAt: null } }) : Promise.resolve(0),
+    user.role !== "CLIENTE" ? prisma.notification.count({ where: { userId: user.id, readAt: null } }) : Promise.resolve(0),
     // Revisiones: al cliente le cuenta las que esperan su respuesta; al equipo, las que tienen ajustes por hacer
-    isProject ? Promise.resolve(0) : prisma.review.count({ where: { ...reviewScope(user), status: user.role === "CLIENTE" ? "PUBLICADA" : "EN_AJUSTES" } }),
+    isProject || user.role === "CLIENTE" ? Promise.resolve(0) : prisma.review.count({ where: { ...reviewScope(user), status: "EN_AJUSTES" } }),
     isAdmin ? prisma.reimbursement.count({ where: { status: "SOLICITADO" } }) : Promise.resolve(0), // reembolsos por revisar
   ]);
   const linked = await getLinkedAccount(user.id, user.role); // cuenta con la que se puede cambiar de perfil (solo si hay vínculo con un ADMINISTRADOR)
@@ -58,7 +52,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       items: [
         ...(user.role !== "CLIENTE" ? [{ href: "/tareas", label: "Tareas", icon: "tareas" as const, badge: tasksToReview }] : []),
         ...(!isProject ? [{ href: "/", label: "Reportes", icon: "reportes" as const, badge: pendingEdits }] : []),
-        { href: "/revisiones", label: "Revisiones", icon: "revisiones" as const, badge: reviewBadge },
+        ...(user.role !== "CLIENTE" ? [{ href: "/revisiones", label: "Revisiones", icon: "revisiones" as const, badge: reviewBadge }] : []),
         ...(user.role !== "CLIENTE" ? [{ href: "/baul", label: "Baúl", icon: "baul" as const }, { href: "/retas", label: "Las Retas", icon: "retas" as const }] : []),
         ...(isOps || isProject ? [{ href: "/meta", label: "Campañas Meta", icon: "meta" as const }] : []),
         ...(isOps || isProject ? [{ href: "/clientes", label: "Clientes y proyectos", icon: "clientes" as const }] : []),
@@ -141,7 +135,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <LogOut size={18} /> Cerrar sesión
           </button>
         </form>
-        {(user.role !== "CLIENTE" || clientPilot) && <NotificationBell initialUnread={unreadNotifications} showPush={user.role !== "CLIENTE"} />}
+        {user.role !== "CLIENTE" && <NotificationBell initialUnread={unreadNotifications} />}
         {user.role !== "CLIENTE" && <ThemeToggle />}
       </div>
     </div>

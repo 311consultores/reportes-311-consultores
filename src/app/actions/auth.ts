@@ -64,16 +64,7 @@ export async function login(_prev: State, formData: FormData) {
   }
   // El TEAM 311 aterriza en su tablero de tareas (si venía de un enlace concreto, se respeta)
   const next = formData.get("next");
-  // Piloto del nuevo panel de Revisiones: el cliente con una revisión pendiente aterriza directo en «Mis revisiones»
-  let landing = role === "TEAM_311" || role === "PROJECT_311" ? "/tareas" : "/";
-  if (role === "CLIENTE" && userId && !(typeof next === "string" && next && next !== "/")) {
-    try {
-      const pending = await prisma.review.count({ where: { status: "PUBLICADA", client: { newReviewUx: true, users: { some: { userId } } } } });
-      if (pending > 0) landing = "/revisiones";
-    } catch {
-      /* si algo falla, entra a la pantalla de siempre: nunca se bloquea el inicio de sesión */
-    }
-  }
+  const landing = role === "TEAM_311" || role === "PROJECT_311" ? "/tareas" : "/";
   redirect(typeof next === "string" && next && next !== "/" ? await safeNext(next) : landing);
 }
 

@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { FileText, FolderPlus, GitMerge, ImagePlus, Maximize2, MessageSquareQuote, Pencil, Sparkles, Trash2 } from "lucide-react";
+import { FileText, FolderPlus, GitMerge, ImagePlus, Maximize2, MessageSquareQuote, Pencil, Trash2 } from "lucide-react";
 import { ProjectModal } from "@/components/project-modal";
-import { createProject, setClientReviewUx, updateClientLogo } from "@/app/actions/admin";
+import { createProject, updateClientLogo } from "@/app/actions/admin";
 import { requestDeletion } from "@/app/actions/deletions";
 import { ActionForm } from "@/components/action-form";
 import type { ClientFieldValues } from "@/components/client-data-fields";
@@ -28,7 +28,6 @@ export type CardClient = {
   projects: { id: string; projectName: string; projectEmails: string; responsible: string; responsibleName: string; responsibleLastName: string }[];
   values: ClientFieldValues;
   hasConstancia: boolean;
-  newReviewUx: boolean; // piloto: el cliente ve el nuevo diseño del panel de Revisiones
 };
 
 type ModalKind = null | "detalle" | "proyecto" | "fiscal" | "logo" | "fusion" | "revux";
@@ -70,7 +69,6 @@ export function ClientCard({ client: c, isAdmin, readOnly = false, others, canRe
         <div className="min-w-0">
           <h2 className="truncate font-semibold tracking-tight">{c.companyName}</h2>
           <p className="meta truncate">Prefijo {c.folioPrefix} · {c.projects.length} proyecto(s)</p>
-          {c.newReviewUx && !readOnly && <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-[#007AFF]/10 px-2 py-0.5 text-[11px] font-semibold text-[#0058C7] dark:text-[#64A8FF]"><Sparkles size={11} /> Nuevo diseño de Revisiones</span>}
         </div>
       </header>
 
@@ -91,7 +89,6 @@ export function ClientCard({ client: c, isAdmin, readOnly = false, others, canRe
             <IconAction label="Datos fiscales y de contacto" onClick={() => setModal("fiscal")}><FileText size={17} /></IconAction>
             <IconAction label={c.logoUrl ? "Cambiar logo" : "Agregar logo"} onClick={() => setModal("logo")}><ImagePlus size={17} /></IconAction>
             <IconAction label="Fusionar con otro cliente" onClick={() => setModal("fusion")}><GitMerge size={17} /></IconAction>
-            <IconAction label={c.newReviewUx ? "Nuevo diseño de Revisiones: activado (piloto)" : "Nuevo diseño de Revisiones (piloto)"} onClick={() => setModal("revux")}><Sparkles size={17} className={c.newReviewUx ? "text-[#007AFF]" : undefined} /></IconAction>
           </>
         )}
         {canReview && c.projects.length > 0 && (
@@ -174,8 +171,6 @@ export function ClientCard({ client: c, isAdmin, readOnly = false, others, canRe
         <ClientProfileBody clientId={c.id} values={c.values} mainEmails={c.mainEmails} hasConstancia={c.hasConstancia} editOpen />
       </Modal>
 
-      {modal === "revux" && <ReviewUxModal clientId={c.id} name={c.companyName} enabled={c.newReviewUx} onClose={close} onDone={() => router.refresh()} />}
-
       {modal === "fusion" && <MergeClientModal open onClose={close} client={c} others={others} />}
 
       <Modal open={modal === "logo"} onClose={close} title={c.logoUrl ? "Cambiar logo" : "Agregar logo"} subtitle={c.companyName}>
@@ -188,42 +183,5 @@ export function ClientCard({ client: c, isAdmin, readOnly = false, others, canRe
         </ActionForm>
       </Modal>
     </article>
-  );
-}
-
-/** Piloto del nuevo panel de Revisiones: casilla por cliente. */
-function ReviewUxModal({ clientId, name, enabled, onClose, onDone }: { clientId: string; name: string; enabled: boolean; onClose: () => void; onDone: () => void }) {
-  const [on, setOn] = useState(enabled);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  async function save() {
-    setBusy(true);
-    setError(undefined);
-    const r = await setClientReviewUx(clientId, on);
-    setBusy(false);
-    if (r.error) return setError(r.error);
-    onDone();
-    onClose();
-  }
-  return (
-    <Modal open onClose={onClose} title="Nuevo diseño de Revisiones (piloto)" subtitle={name}>
-      <div className="space-y-4">
-        <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-black/[0.03] p-3 dark:bg-white/[0.05]">
-          <input type="checkbox" className="mt-1 h-4 w-4" checked={on} onChange={(e) => setOn(e.target.checked)} />
-          <span className="text-sm">
-            <strong>Usar el nuevo diseño de Revisiones</strong>
-            <span className="mt-1 block text-zinc-600 dark:text-zinc-300">
-              Los usuarios de este cliente verán el vocabulario nuevo (publicación, texto, cambios), la tarjeta de inicio con fecha límite y tiempo estimado, la guía de 3 pasos
-              y los correos nuevos. Si lo desmarcas, vuelven a ver todo como antes. No cambia nada para los demás clientes.
-            </span>
-          </span>
-        </label>
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" className="btn-outline" onClick={onClose}>Cancelar</button>
-          <button type="button" className="btn" disabled={busy || on === enabled} onClick={save}>{busy ? "Guardando…" : "Guardar"}</button>
-        </div>
-      </div>
-    </Modal>
   );
 }

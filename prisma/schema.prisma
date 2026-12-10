@@ -66,6 +66,10 @@ model User {
   reviewsCopy         Review[]             @relation("ReviewCopyOwner")
   reviewsArt          Review[]             @relation("ReviewArtOwner")
   reviewComments      ReviewComment[]
+  invoicePayments     InvoicePayment[]     @relation("PaymentCreator")
+  birthdayReceived    BirthdayMessage[]    @relation("BdayTo")
+  birthdayWritten     BirthdayMessage[]    @relation("BdayFrom")
+  changelogSeenAt     DateTime? // última vez que abrió el Changelog
   documentSends       DocumentSend[]
   photoUrl            String? // Clave de la foto de perfil (TEAM 311) en el almacenamiento
   birthday            String?              @db.VarChar(5) // "MM-DD": solo día y mes
@@ -357,33 +361,34 @@ enum PaymentAccount {
 }
 
 model Invoice {
-  id           String          @id @default(uuid())
-  kind         InvoiceKind     @default(FACTURA)
-  number       String?         @db.VarChar(60) // Folio fiscal / número de factura (opcional)
+  id           String           @id @default(uuid())
+  kind         InvoiceKind      @default(FACTURA)
+  number       String?          @db.VarChar(60) // Folio fiscal / número de factura (opcional)
   clientId     String
-  client       Client          @relation(fields: [clientId], references: [id])
-  rfc          String?         @db.VarChar(13) // RFC del cliente al momento de registrar
-  description  String          @db.VarChar(500)
-  subtotal     Decimal         @db.Decimal(12, 2)
-  vat          Decimal         @db.Decimal(12, 2)
-  total        Decimal         @db.Decimal(12, 2)
-  isSoftware   Boolean         @default(false) // Proyecto de software (la etapa 2 aplica el 30 % DEV)
-  dueDate      DateTime        @db.Date // Fecha límite de pago
-  status       InvoiceStatus   @default(ENVIADA)
-  sentAt       DateTime        @default(now()) // Cuándo se registró el envío
+  client       Client           @relation(fields: [clientId], references: [id])
+  rfc          String?          @db.VarChar(13) // RFC del cliente al momento de registrar
+  description  String           @db.VarChar(500)
+  subtotal     Decimal          @db.Decimal(12, 2)
+  vat          Decimal          @db.Decimal(12, 2)
+  total        Decimal          @db.Decimal(12, 2)
+  isSoftware   Boolean          @default(false) // Proyecto de software (la etapa 2 aplica el 30 % DEV)
+  dueDate      DateTime         @db.Date // Fecha límite de pago
+  status       InvoiceStatus    @default(ENVIADA)
+  sentAt       DateTime         @default(now()) // Cuándo se registró el envío
   createdById  String
-  createdBy    User            @relation("InvoiceCreator", fields: [createdById], references: [id])
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  createdBy    User             @relation("InvoiceCreator", fields: [createdById], references: [id])
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
   paidAt       DateTime? // Marca de tiempo del cambio a Pagada
-  collectedOn  DateTime?       @db.Date // Fecha real en que entró el dinero
+  collectedOn  DateTime?        @db.Date // Fecha real en que entró el dinero
   account      PaymentAccount?
   paidById     String?
-  paidBy       User?           @relation("InvoiceCollector", fields: [paidById], references: [id])
-  distribution String?         @db.Text // Etapa 2: reparto "congelado" al cobrar (JSON con porcentajes y montos)
+  paidBy       User?            @relation("InvoiceCollector", fields: [paidById], references: [id])
+  distribution String?          @db.Text // Etapa 2: reparto "congelado" al cobrar (JSON con porcentajes y montos)
   logs         InvoiceLog[]
   ledger       LedgerEntry[]
   files        InvoiceFile[]
+  payments     InvoicePayment[]
 
   @@index([clientId])
   @@index([status, dueDate])
@@ -453,28 +458,31 @@ enum ExpenseKind {
 
 /// Libro de movimientos de las cajas: el saldo de una caja es la suma de sus renglones. Nada se borra ni se edita.
 model LedgerEntry {
-  id            String     @id @default(uuid())
+  id            String          @id @default(uuid())
   box           Box
   cashType      CashType
-  amount        Decimal    @db.Decimal(12, 2) // + entra, − sale
+  amount        Decimal         @db.Decimal(12, 2) // + entra, − sale
   kind          LedgerKind
-  occurredOn    DateTime   @db.Date
+  occurredOn    DateTime        @db.Date
   invoiceId     String?
-  invoice       Invoice?   @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  invoice       Invoice?        @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  paymentId     String?
+  payment       InvoicePayment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   expenseId     String?
   movementId    String?
   loanId        String?
   loanPaymentId String?
-  incomeId      String?    @db.VarChar(191)
-  note          String?    @db.VarChar(191)
+  incomeId      String?         @db.VarChar(191)
+  note          String?         @db.VarChar(191)
   createdById   String
-  createdBy     User       @relation(fields: [createdById], references: [id])
-  createdAt     DateTime   @default(now())
+  createdBy     User            @relation(fields: [createdById], references: [id])
+  createdAt     DateTime        @default(now())
 
   @@index([box, cashType])
   @@index([incomeId])
   @@index([occurredOn])
   @@index([invoiceId])
+  @@index([paymentId])
   @@index([expenseId])
   @@index([movementId])
   @@index([loanId])
@@ -1006,12 +1014,17 @@ model Review {
   reminderSentAt DateTime? // recordatorio de «vence mañana» ya enviado al cliente
   approvedAt     DateTime?
   approvedByName String?         @db.VarChar(191)
+  accessCode     String?         @db.VarChar(4) // Evolutivo 28: código de 4 números para que el cliente entre a esta revisión
+  accessToken    String?         @unique @db.VarChar(64) // clave larga de los enlaces directos (se renueva junto con el código)
+  reviewerName   String?         @db.VarChar(191) // quien abrió la revisión por el código
+  reviewerEmail  String?         @db.VarChar(191)
   slides         ReviewSlide[]
   comments       ReviewComment[]
 
   @@index([clientId])
   @@index([projectId])
   @@index([status])
+  @@index([accessCode])
 }
 
 model ReviewSlide {
@@ -1059,8 +1072,9 @@ model ReviewComment {
   slide        ReviewSlide   @relation(fields: [slideId], references: [id], onDelete: Cascade)
   target       CommentTarget
   round        Int
-  authorId     String
-  author       User          @relation(fields: [authorId], references: [id])
+  authorId     String? // vacío = el cliente que entró con el código de la revisión
+  author       User?         @relation(fields: [authorId], references: [id])
+  authorName   String?       @db.VarChar(191)
   body         String        @db.Text
   imageNo      Int? // en un carrusel, a qué imagen se refiere (1, 2, 3…)
   videoSec     Int? // en un video, el segundo al que se refiere
@@ -1154,4 +1168,46 @@ model PayrollWeek {
 
   @@unique([year, week])
   @@index([status])
+}
+
+/// Intentos fallidos de escribir un código de revisión (para bloquear a quien prueba códigos al azar).
+model ReviewAccessAttempt {
+  id        String   @id @default(uuid())
+  ip        String   @db.VarChar(64)
+  createdAt DateTime @default(now())
+
+  @@index([ip, createdAt])
+}
+
+/// Abono (cobro parcial) de una factura o recibo (Evolutivo 28).
+model InvoicePayment {
+  id          String         @id @default(uuid())
+  invoiceId   String
+  invoice     Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount      Decimal        @db.Decimal(12, 2)
+  account     PaymentAccount
+  collectedOn DateTime       @db.Date
+  createdById String
+  createdBy   User           @relation("PaymentCreator", fields: [createdById], references: [id])
+  createdAt   DateTime       @default(now())
+  voidedAt    DateTime?
+  voidedById  String?        @db.VarChar(191)
+  voidReason  String?        @db.Text
+  ledger      LedgerEntry[]
+
+  @@index([invoiceId])
+}
+
+/// Mensajes de cumpleaños que el equipo deja a un compañero (Evolutivo 28).
+model BirthdayMessage {
+  id         String   @id @default(uuid())
+  toUserId   String
+  toUser     User     @relation("BdayTo", fields: [toUserId], references: [id], onDelete: Cascade)
+  fromUserId String
+  fromUser   User     @relation("BdayFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  year       Int
+  body       String   @db.VarChar(280)
+  createdAt  DateTime @default(now())
+
+  @@index([toUserId, year])
 }

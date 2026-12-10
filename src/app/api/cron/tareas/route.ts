@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getSetting, readLogo311, setSetting } from "@/lib/branding";
 import { getBaseUrl } from "@/lib/base-url";
+import { reviewLink } from "@/lib/review-access";
 import { sendMail } from "@/lib/mailer";
 import { desempenoSemanalEmail, notaRecordatorioEmail, reviewReminderEmail, tareaAsignadaEmail, tareaPorVencerEmail, tareasVencidasEmail, type TareaVencida } from "@/lib/email-templates";
 import { htmlToText } from "@/lib/sanitize";
@@ -226,7 +227,7 @@ export async function GET(req: Request) {
             to: emails,
             ...reviewReminderEmail({
               clientName: r.client.companyName, title: r.title, respondBy: fmtDate(r.respondBy!), pending: r.slides.filter((s) => s.status !== "APROBADO").length,
-              link: `${base}/revisiones/${r.id}`, withLogo: !!logo, newUx: r.client.newReviewUx,
+              link: await reviewLink(r.id), withLogo: !!logo, newUx: true,
             }),
             inline,
           });

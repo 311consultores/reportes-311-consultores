@@ -12,8 +12,7 @@ import { sendMail } from "@/lib/mailer";
 import { reviewAdjustedEmail, reviewPublishedEmail, tareaAsignadaEmail } from "@/lib/email-templates";
 import { wordsFor } from "@/lib/review-words";
 import { formatMx } from "@/lib/tasks-shared";
-import { notifyClientPeople } from "@/lib/review-notify";
-import { cmPanelIds, hasCmPanel } from "@/lib/cm-panel";
+import { clientActor, reviewLink } from "@/lib/review-access";
 import { notifyUsers, taskManagerIds } from "@/lib/notifications";
 import { splitEmails, uniqueEmails, isEmail } from "@/lib/emails";
 import { fmtDate, isValidIsoDate } from "@/lib/finance";
@@ -204,21 +203,13 @@ export async function publishReview(reviewId: string): Promise<Res & { dryRun?: 
   await prisma.review.update({ where: { id: reviewId }, data: { status: "PUBLICADA", publishedAt: new Date(), round: 1 } });
   refresh(reviewId);
 
-  // Piloto: aviso dentro del portal (campanita) a las personas del cliente
-  if (full.client.newReviewUx) {
-    await notifyClientPeople(full.clientId, {
-      kind: "REVIEW_PUBLISHED", title: `Tienes ${full.slides.length} ${full.slides.length === 1 ? "publicación" : "publicaciones"} por revisar`,
-      body: `${full.title} · responde antes del ${fmtDate(full.respondBy)}`, link: `/revisiones/${full.id}`,
-    });
-  }
-
   // El aviso al cliente no debe impedir que la revisión quede publicada
   let dryRun = false;
   try {
     const logo = await readLogo311();
     const mail = reviewPublishedEmail({
       clientName: full.client.companyName, title: full.title, slideCount: full.slides.length, respondBy: fmtDate(full.respondBy),
-      link: `${await getBaseUrl()}/revisiones/${full.id}`, withLogo: !!logo, newUx: full.client.newReviewUx,
+      link: await reviewLink(full.id), withLogo: !!logo, newUx: true,
     });
     const r = await sendMail({
       to: splitEmails(full.notifyEmails), ...mail,
@@ -252,26 +243,21 @@ export async function reopenSlide(slideId: string, reason: string): Promise<Res>
 
 // ---------- Cliente: revisar ----------
 /** ¿El cliente de esta revisión está en el piloto del nuevo diseño? */
-async function clientUx(clientId: string) {
-  return !!(await prisma.client.findUnique({ where: { id: clientId }, select: { newReviewUx: true } }))?.newReviewUx;
-}
 
+/** Quien revisa desde el enlace o el código (sin usuario): tiene nombre y pase vigente de esa revisión. */
 async function clientReview(reviewId: string) {
-  const user = await requireUser(["CLIENTE"]);
-  const review = isUuid(reviewId) ? await prisma.review.findFirst({ where: { id: reviewId, ...reviewScope(user) } }) : null;
-  if (!review) throw new Error("Revisión no encontrada");
-  return { user, review };
+  const a = await clientActor(reviewId);
+  return { user: { id: null as string | null, name: a.name }, review: a.review };
 }
 
 /** La primera vez que el cliente pulsa «Iniciar revisión». */
 export async function startReview(reviewId: string): Promise<Res> {
-  const { user, review } = await clientReview(reviewId);
+  let user, review;
+  try { ({ user, review } = await clientReview(reviewId)); } catch (e) { return { error: (e as Error).message }; }
   if (!review.startedAt) {
     await prisma.review.update({ where: { id: reviewId }, data: { startedAt: new Date() } });
-    // Aviso al equipo que usa el nuevo panel: el cliente ya abrió la revisión
-    const pilot = new Set(await cmPanelIds());
-    const to = (await teamRecipients(review)).filter((id) => pilot.has(id));
-    await notifyUsers(to, { actorId: user.id, kind: "REVIEW_STARTED", title: `${user.name} empezó a revisar «${review.title}»`, body: "El cliente ya abrió la revisión", link: `/revisiones/${review.id}` });
+    // Aviso al equipo: el cliente ya abrió la revisión
+    await notifyUsers(await teamRecipients(review), { actorId: null, kind: "REVIEW_STARTED", title: `${user.name} empezó a revisar «${review.title}»`, body: "El cliente ya abrió la revisión", link: `/revisiones/${review.id}` });
   }
   refresh(reviewId);
   return { ok: true };
@@ -281,10 +267,10 @@ type CommentInput = { id?: string; slideId: string; target: "COPY" | "ART"; body
 
 /** Autoguardado de un comentario del cliente (borrador hasta que envíe sus ajustes). */
 export async function saveComment(input: CommentInput): Promise<Res & { id?: string }> {
-  const user = await requireUser(["CLIENTE"]);
   const slide = isUuid(input.slideId) ? await prisma.reviewSlide.findUnique({ where: { id: input.slideId }, include: { review: true } }) : null;
-  const review = slide ? await prisma.review.findFirst({ where: { id: slide.reviewId, ...reviewScope(user) } }) : null;
-  if (!slide || !review) return { error: "Slide no encontrado" };
+  if (!slide) return { error: "Slide no encontrado" };
+  let user, review;
+  try { ({ user, review } = await clientReview(slide.reviewId)); } catch (e) { return { error: (e as Error).message }; }
   if (review.status !== "PUBLICADA") return { error: "Esta revisión ya no admite comentarios" };
   if (slide.status !== "PENDIENTE" && slide.status !== "AJUSTADO") return { error: "Este slide ya no admite comentarios" };
   if (input.target !== "COPY" && input.target !== "ART") return { error: "Comentario no válido" };
@@ -297,19 +283,19 @@ export async function saveComment(input: CommentInput): Promise<Res & { id?: str
     videoSec: input.target === "ART" && input.videoSec != null && input.videoSec >= 0 && input.videoSec <= 99999 ? Math.floor(input.videoSec) : null,
   };
   if (input.id) {
-    const mine = await prisma.reviewComment.findFirst({ where: { id: input.id, slideId: slide.id, authorId: user.id, sentAt: null } });
+    const mine = await prisma.reviewComment.findFirst({ where: { id: input.id, slideId: slide.id, sentAt: null } });
     if (!mine) return { error: "Ese comentario ya se envió o no existe" };
     await prisma.reviewComment.update({ where: { id: mine.id }, data });
     return { ok: true, id: mine.id };
   }
-  const c = await prisma.reviewComment.create({ data: { ...data, reviewId: review.id, slideId: slide.id, target: input.target, round: review.round, authorId: user.id } });
+  const c = await prisma.reviewComment.create({ data: { ...data, reviewId: review.id, slideId: slide.id, target: input.target, round: review.round, authorId: null, authorName: user.name } });
   return { ok: true, id: c.id };
 }
 
 export async function deleteComment(commentId: string): Promise<Res> {
-  const user = await requireUser(["CLIENTE"]);
-  const c = isUuid(commentId) ? await prisma.reviewComment.findFirst({ where: { id: commentId, authorId: user.id, sentAt: null } }) : null;
+  const c = isUuid(commentId) ? await prisma.reviewComment.findFirst({ where: { id: commentId, sentAt: null } }) : null;
   if (!c) return { error: "Ese comentario ya se envió o no existe" };
+  try { await clientReview(c.reviewId); } catch (e) { return { error: (e as Error).message }; }
   await prisma.reviewComment.delete({ where: { id: c.id } });
   return { ok: true };
 }
@@ -322,11 +308,11 @@ async function teamRecipients(review: { copyUserId: string | null; artUserId: st
 
 /** El cliente aprueba un slide: queda bloqueado. Si ya están todos aprobados, la revisión se cierra con registro. */
 export async function approveSlide(slideId: string): Promise<Res & { allApproved?: boolean }> {
-  const user = await requireUser(["CLIENTE"]);
   const slide = isUuid(slideId) ? await prisma.reviewSlide.findUnique({ where: { id: slideId } }) : null;
-  const review = slide ? await prisma.review.findFirst({ where: { id: slide.reviewId, ...reviewScope(user) } }) : null;
-  if (!slide || !review) return { error: "Slide no encontrado" };
-  const W = wordsFor(await clientUx(review.clientId)); // el piloto ve los mensajes con palabras del cliente
+  if (!slide) return { error: "Slide no encontrado" };
+  let user, review;
+  try { ({ user, review } = await clientReview(slide.reviewId)); } catch (e) { return { error: (e as Error).message }; }
+  const W = wordsFor(true);
   if (review.status !== "PUBLICADA") return { error: "Esta revisión ya no admite cambios" };
   if (slide.status !== "PENDIENTE" && slide.status !== "AJUSTADO") return { error: W.slide === "Slide" ? "Este slide no se puede aprobar ahora" : "Esta publicación no se puede aprobar ahora" };
   const drafts = await prisma.reviewComment.count({ where: { slideId, sentAt: null } });
@@ -336,7 +322,7 @@ export async function approveSlide(slideId: string): Promise<Res & { allApproved
   const open = await prisma.reviewSlide.count({ where: { reviewId: review.id, status: { not: "APROBADO" } } });
   if (open === 0) {
     await prisma.review.update({ where: { id: review.id }, data: { status: "APROBADA", approvedAt: new Date(), approvedByName: user.name } });
-    await notifyUsers(await teamRecipients(review), { actorId: user.id, kind: "REVIEW_APPROVED", title: `Revisión aprobada: ${review.title}`, body: `${user.name} aprobó todos los slides`, link: `/revisiones/${review.id}` });
+    await notifyUsers(await teamRecipients(review), { actorId: null, kind: "REVIEW_APPROVED", title: `Revisión aprobada: ${review.title}`, body: `${user.name} aprobó todos los slides`, link: `/revisiones/${review.id}` });
   }
   refresh(review.id);
   return { ok: true, allApproved: open === 0 };
@@ -351,10 +337,10 @@ const UNDO_GRACE = 6;
  * Si esa aprobación había cerrado la revisión, la revisión vuelve a «por revisar» y se avisa al equipo de la corrección.
  */
 export async function undoApproval(slideId: string): Promise<Res> {
-  const user = await requireUser(["CLIENTE"]);
   const slide = isUuid(slideId) ? await prisma.reviewSlide.findUnique({ where: { id: slideId } }) : null;
-  const review = slide ? await prisma.review.findFirst({ where: { id: slide.reviewId, ...reviewScope(user) } }) : null;
-  if (!slide || !review) return { error: "Publicación no encontrada" };
+  if (!slide) return { error: "Publicación no encontrada" };
+  let user, review;
+  try { ({ user, review } = await clientReview(slide.reviewId)); } catch (e) { return { error: (e as Error).message }; }
   if (slide.status !== "APROBADO" || !slide.approvedAt) return { error: "Esta publicación no está aprobada" };
   if (Date.now() - slide.approvedAt.getTime() > (UNDO_SECONDS + UNDO_GRACE) * 1000) return { error: "Ya pasó el tiempo para deshacer. Si necesitas un cambio, pídelo en el grupo de trabajo por WhatsApp." };
   if (review.status !== "PUBLICADA" && review.status !== "APROBADA") return { error: "Esta revisión ya no admite cambios" };
@@ -367,7 +353,7 @@ export async function undoApproval(slideId: string): Promise<Res> {
   ]);
   if (wasClosed) {
     await notifyUsers(await teamRecipients(review), {
-      actorId: user.id, kind: "REVIEW_APPROVED", title: `Corrección: se deshizo la aprobación de «${review.title}»`,
+      actorId: null, kind: "REVIEW_APPROVED", title: `Corrección: se deshizo la aprobación de «${review.title}»`,
       body: `${user.name} deshizo la última aprobación; la revisión vuelve a estar por revisar`, link: `/revisiones/${review.id}`,
     });
   }
@@ -380,7 +366,8 @@ export async function undoApproval(slideId: string): Promise<Res> {
  * Si con eso quedan todas aprobadas, la revisión se cierra con registro y se avisa al equipo, igual que al aprobar una por una.
  */
 export async function approveRemaining(reviewId: string): Promise<Res & { allApproved?: boolean; count?: number }> {
-  const { user, review } = await clientReview(reviewId);
+  let user, review;
+  try { ({ user, review } = await clientReview(reviewId)); } catch (e) { return { error: (e as Error).message }; }
   if (review.status !== "PUBLICADA") return { error: "Esta revisión ya no admite cambios" };
   const slides = await prisma.reviewSlide.findMany({ where: { reviewId }, select: { id: true, status: true } });
   const withDraft = new Set((await prisma.reviewComment.findMany({ where: { reviewId, sentAt: null }, select: { slideId: true } })).map((d) => d.slideId));
@@ -391,7 +378,7 @@ export async function approveRemaining(reviewId: string): Promise<Res & { allApp
   const open = await prisma.reviewSlide.count({ where: { reviewId, status: { not: "APROBADO" } } });
   if (open === 0) {
     await prisma.review.update({ where: { id: reviewId }, data: { status: "APROBADA", approvedAt: new Date(), approvedByName: user.name } });
-    await notifyUsers(await teamRecipients(review), { actorId: user.id, kind: "REVIEW_APPROVED", title: `Revisión aprobada: ${review.title}`, body: `${user.name} aprobó todos los slides`, link: `/revisiones/${review.id}` });
+    await notifyUsers(await teamRecipients(review), { actorId: null, kind: "REVIEW_APPROVED", title: `Revisión aprobada: ${review.title}`, body: `${user.name} aprobó todos los slides`, link: `/revisiones/${review.id}` });
   }
   refresh(reviewId);
   return { ok: true, allApproved: open === 0, count: targets.length };
@@ -399,11 +386,12 @@ export async function approveRemaining(reviewId: string): Promise<Res & { allApp
 
 /** El cliente envía todos sus comentarios: empieza el trabajo del equipo. */
 export async function sendAdjustments(reviewId: string): Promise<Res & { count?: number }> {
-  const { user, review } = await clientReview(reviewId);
+  let user, review;
+  try { ({ user, review } = await clientReview(reviewId)); } catch (e) { return { error: (e as Error).message }; }
   if (review.status !== "PUBLICADA") return { error: "Esta revisión ya no admite cambios" };
   const slides = await prisma.reviewSlide.findMany({ where: { reviewId }, orderBy: { position: "asc" }, select: { id: true, position: true, status: true, title: true } });
   const drafts = await prisma.reviewComment.findMany({ where: { reviewId, sentAt: null } });
-  const ux = await clientUx(review.clientId);
+  const ux = true;
   if (drafts.length === 0) return { error: ux ? "No pediste cambios. Si todo está bien, aprueba las publicaciones." : "No tienes comentarios para enviar. Si todo está bien, aprueba los slides." };
   const withDraft = new Set(drafts.map((d) => d.slideId));
   const untouched = slides.filter((s) => s.status !== "APROBADO" && !withDraft.has(s.id)).map((s) => s.position);
@@ -421,7 +409,7 @@ export async function sendAdjustments(reviewId: string): Promise<Res & { count?:
   const owners = await createAdjustmentTask(review, drafts, slides);
   // Quien atiende los ajustes ya recibe el aviso de su tarea; aquí solo se avisa a quienes gestionan
   await notifyUsers((await teamRecipients(review)).filter((id) => !owners.includes(id)), {
-    actorId: user.id, kind: "REVIEW_SENT", title: `${user.name} envió ajustes: ${review.title}`,
+    actorId: null, kind: "REVIEW_SENT", title: `${user.name} envió ajustes: ${review.title}`,
     body: `${copyN} de copy · ${artN} de arte (ronda ${review.round})`, link: `/revisiones/${reviewId}`,
   });
   refresh(reviewId);
@@ -508,7 +496,6 @@ export async function resolveComment(commentId: string, done: boolean, note?: st
 
 /** Nuevo panel: al guardar el copy nuevo o aplicar el arte nuevo, los ajustes pedidos de ese tipo se marcan como hechos. */
 async function autoResolve(slide: { id: string; reviewId: string; review: { round: number } }, target: "COPY" | "ART", userId: string) {
-  if (!(await hasCmPanel(userId))) return;
   const open = await prisma.reviewComment.findMany({ where: { slideId: slide.id, target, round: slide.review.round, sentAt: { not: null }, resolvedAt: null }, select: { id: true } });
   if (open.length === 0) return;
   const ids = open.map((c) => c.id);
@@ -566,7 +553,7 @@ export async function getSendInfo(reviewId: string): Promise<{ error: string } |
   const { review } = await staffReview(reviewId);
   const full = await prisma.review.findUniqueOrThrow({ where: { id: reviewId }, include: { client: { select: { companyName: true } } } });
   const st = await roundStatus(review);
-  const link = `${await getBaseUrl()}/revisiones/${review.id}`;
+  const link = await reviewLink(review.id);
   return { pending: st.pending, title: review.title, message: reviewWhatsappMessage(full.client.companyName, { copy: st.copy, art: st.art }, review.title, link) };
 }
 
@@ -584,20 +571,14 @@ export async function sendToClient(reviewId: string): Promise<Res & { dryRun?: b
   ]);
   refresh(reviewId);
 
-  if (full.client.newReviewUx) {
-    await notifyClientPeople(review.clientId, {
-      kind: "REVIEW_ADJUSTED", title: "Ya hicimos tus cambios", body: `${review.title} · entra para verlos y aprobar`, link: `/revisiones/${review.id}`,
-    });
-  }
-
   try {
     const logo = await readLogo311();
     const mail = reviewAdjustedEmail({
       clientName: full.client.companyName, title: review.title, round: review.round,
-      items: st.list.map((c) => full.client.newReviewUx
+      items: st.list.map((c) => true
         ? `Publicación ${c.slide.position}${c.slide.title ? ` · ${c.slide.title}` : ""} · ${c.target === "COPY" ? "Texto" : "Imagen o video"}: ${snippet(c.body.replace(/\s+/g, " "), 100)}`
         : `${slideName(c.slide.position, c.slide.title)} · ${c.target === "COPY" ? "Copy" : "Arte"}: ${snippet(c.body.replace(/\s+/g, " "), 100)}`),
-      link: `${await getBaseUrl()}/revisiones/${review.id}`, withLogo: !!logo, newUx: full.client.newReviewUx,
+      link: await reviewLink(review.id), withLogo: !!logo, newUx: true,
     });
     const r = await sendMail({ to: splitEmails(review.notifyEmails), ...mail, inline: logo ? [{ cid: "logo311", content: logo.data, contentType: logo.contentType, filename: `logo.${logo.format}` }] : undefined });
     return { ok: true, dryRun: !!r.dryRun };
