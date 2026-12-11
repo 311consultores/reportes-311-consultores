@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { REVIEW_CREATORS } from "@/lib/reviews";
+import { REVIEW_CREATORS, REVIEW_OWNER_ROLES } from "@/lib/reviews";
 import { NewReviewForm } from "./new-review-form";
 
 export const metadata = { title: "Nueva revisión | Portal de Operaciones" };
@@ -12,7 +12,7 @@ export default async function NewReviewPage({ searchParams }: { searchParams: Pr
   const pre = String((await searchParams).cliente ?? "");
   const [clients, team] = await Promise.all([
     prisma.client.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true, mainEmails: true, projects: { orderBy: { projectName: "asc" }, select: { id: true, projectName: true, projectEmails: true } } } }),
-    prisma.user.findMany({ where: { role: "TEAM_311", active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, photoUrl: true } }),
+    prisma.user.findMany({ where: { role: { in: REVIEW_OWNER_ROLES }, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, photoUrl: true } }),
   ]);
 
   return (

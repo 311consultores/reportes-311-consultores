@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { REVIEW_CREATORS, reviewScope } from "@/lib/reviews";
+import { REVIEW_CREATORS, REVIEW_OWNER_ROLES, reviewScope } from "@/lib/reviews";
 import { loadReviewData } from "@/lib/review-data";
 import { ensureReviewAccess } from "@/lib/review-access";
 import { getBaseUrl } from "@/lib/base-url";
@@ -26,7 +26,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   const base = await getBaseUrl();
   const pending = await prisma.deletionRequest.count({ where: { targetType: "REVIEW", targetId: id, status: "PENDIENTE" } });
 
-  const team = await prisma.user.findMany({ where: { role: "TEAM_311", active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, photoUrl: true } });
+  const team = await prisma.user.findMany({ where: { role: { in: REVIEW_OWNER_ROLES }, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, photoUrl: true } });
   // Mientras es borrador se puede cambiar de cliente: se ofrece el catálogo completo
   const clients = data.status === "BORRADOR"
     ? await prisma.client.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true, mainEmails: true, projects: { orderBy: { projectName: "asc" }, select: { id: true, projectName: true, projectEmails: true } } } })

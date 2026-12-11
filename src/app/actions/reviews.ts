@@ -16,7 +16,7 @@ import { clientActor, reviewLink } from "@/lib/review-access";
 import { notifyUsers, taskManagerIds } from "@/lib/notifications";
 import { splitEmails, uniqueEmails, isEmail } from "@/lib/emails";
 import { fmtDate, isValidIsoDate } from "@/lib/finance";
-import { CHANNELS, fmtSec, isSlideKind, MAX_ASSETS, MAX_COMMENT, MAX_COPY, REVIEW_CREATORS, REVIEW_STAFF, reviewScope, reviewWhatsappMessage, slideName } from "@/lib/reviews";
+import { CHANNELS, fmtSec, isSlideKind, MAX_ASSETS, MAX_COMMENT, MAX_COPY, REVIEW_CREATORS, REVIEW_OWNER_ROLES, REVIEW_STAFF, reviewScope, reviewWhatsappMessage, slideName } from "@/lib/reviews";
 
 type Res = { error?: string; ok?: boolean };
 const isUuid = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f-]{36}$/i.test(s);
@@ -71,8 +71,8 @@ async function checkMeta(raw: Record<string, unknown>): Promise<{ error: string 
   const emails = uniqueEmails(splitEmails(d.notifyEmails));
   if (emails.length === 0) return { error: "Agrega al menos un correo para avisar al cliente" };
   if (!emails.every(isEmail)) return { error: "Hay un correo no válido en la lista de avisos" };
-  const team = await prisma.user.findMany({ where: { id: { in: [d.copyUserId, d.artUserId] }, role: "TEAM_311", active: true }, select: { id: true } });
-  if (!team.some((t) => t.id === d.copyUserId) || !team.some((t) => t.id === d.artUserId)) return { error: "Los responsables deben ser personas activas del TEAM 311" };
+  const team = await prisma.user.findMany({ where: { id: { in: [d.copyUserId, d.artUserId] }, role: { in: REVIEW_OWNER_ROLES }, active: true }, select: { id: true } });
+  if (!team.some((t) => t.id === d.copyUserId) || !team.some((t) => t.id === d.artUserId)) return { error: "Los responsables deben ser personas activas del TEAM 311, Editores o PROJECT 311" };
   return { data: { ...d, notifyEmails: emails.join(",") } };
 }
 

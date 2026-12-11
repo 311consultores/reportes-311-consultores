@@ -40,11 +40,11 @@ export function NewReviewForm({ clients, team, initialClientId = "" }: { clients
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="label">Ajustes de COPY los atiende</label>
-          <ConsultantPicker single options={team} name="copyUserId" hint="Una persona del TEAM 311." searchText="Escribe para buscar a una persona…" />
+          <ConsultantPicker single options={team} name="copyUserId" hint="Una persona del TEAM 311, Editor o PROJECT 311." searchText="Escribe para buscar a una persona…" />
         </div>
         <div>
           <label className="label">Ajustes de ARTE los atiende</label>
-          <ConsultantPicker single options={team} name="artUserId" hint="Una persona del TEAM 311." searchText="Escribe para buscar a una persona…" />
+          <ConsultantPicker single options={team} name="artUserId" hint="Una persona del TEAM 311, Editor o PROJECT 311." searchText="Escribe para buscar a una persona…" />
         </div>
       </div>
       <div>

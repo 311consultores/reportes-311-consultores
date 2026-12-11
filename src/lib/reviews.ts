@@ -70,6 +70,8 @@ export function parseSec(text: string): number | null {
 
 // ---------- Permisos ----------
 export const REVIEW_STAFF: Role[] = ["ADMIN", "EDITOR", "PROJECT_311", "TEAM_311"];
+/** Quién puede quedar como responsable de ajustes de copy o arte. */
+export const REVIEW_OWNER_ROLES: Role[] = ["TEAM_311", "EDITOR", "PROJECT_311"];
 export const REVIEW_CREATORS: Role[] = ["ADMIN", "EDITOR", "PROJECT_311"];
 
 /** Revisiones que puede ver cada persona: el cliente, solo las publicadas de su empresa; el TEAM 311, las de sus proyectos. */
