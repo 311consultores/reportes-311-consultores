@@ -18,7 +18,12 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   const { id } = await params;
   const focus = String((await searchParams).slide ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  if (user.role === "CLIENTE") redirect("/r"); // los clientes entran a sus revisiones con el código, no con usuario
+  if (user.role === "CLIENTE") {
+    // Un cliente con usuario entra a las revisiones publicadas de su empresa con el mismo pase que da el enlace directo
+    const mine = await prisma.review.findFirst({ where: { id, ...reviewScope(user) }, select: { id: true } });
+    if (!mine) redirect("/revisiones");
+    redirect(`/r/t/${(await ensureReviewAccess(id)).accessToken}`);
+  }
   const loaded = await loadReviewData({ id, ...reviewScope(user) }, "STAFF");
   if (!loaded) notFound();
   const { data } = loaded;

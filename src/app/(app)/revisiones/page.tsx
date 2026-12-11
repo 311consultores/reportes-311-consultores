@@ -10,7 +10,7 @@ import { ReviewThumb } from "@/components/review-thumb";
 import { cn } from "@/lib/utils";
 import { getHelpWhatsapp } from "@/lib/review-help";
 import { nowMs } from "@/lib/cm-panel";
-import { ensureAllReviewAccess } from "@/lib/review-access";
+import { ensureAllReviewAccess, ensureReviewAccess } from "@/lib/review-access";
 import { getBaseUrl } from "@/lib/base-url";
 import { MyDay, type DayReview } from "./my-day";
 
@@ -28,7 +28,7 @@ const Chip = ({ text, style }: { text: string; style: string }) => <span classNa
 
 export default async function ReviewsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
-  if (user.role === "CLIENTE") redirect("/r"); // los clientes entran a sus revisiones con el código de 4 números
+  if (user.role === "CLIENTE") return <ClientReviews user={user} />;
   if (!["ADMIN", "EDITOR", "PROJECT_311", "TEAM_311"].includes(user.role)) return null;
 
   const sp = await searchParams;
@@ -126,6 +126,37 @@ async function CmBoard({ user }: { user: Awaited<ReturnType<typeof requireUser>>
         </div>
       </div>
       <MyDay reviews={rows} canCreate={REVIEW_CREATORS.includes(user.role)} />
+    </div>
+  );
+}
+
+/** Cliente con usuario: lista de las revisiones publicadas de su empresa; cada una abre con su pase automático. */
+async function ClientReviews({ user }: { user: Awaited<ReturnType<typeof requireUser>> }) {
+  const reviews = await prisma.review.findMany({ where: reviewScope(user), include, orderBy: { updatedAt: "desc" }, take: 200 });
+  for (const r of reviews) await ensureReviewAccess(r.id);
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Revisiones</h1>
+        <p className="meta">Aquí están las revisiones de tu empresa. También puedes entrar sin usuario en <span className="font-medium">/r</span> con el código de 4 números de cada una.</p>
+      </div>
+      {reviews.length === 0 ? (
+        <p className="card meta">Todavía no hay revisiones publicadas.</p>
+      ) : (
+        <ul className="space-y-3">
+          {reviews.map((r) => (
+            <li key={r.id}>
+              <Link href={`/revisiones/${r.id}`} className="card flex items-center justify-between gap-3 transition hover:shadow-md">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{r.title}</span>
+                  <span className="block truncate text-sm text-zinc-500">{r.project.projectName}{r.respondBy ? ` · Responder antes del ${fmtDate(r.respondBy)}` : ""}</span>
+                </span>
+                <Chip text={REVIEW_STATUS_LABEL[r.status]} style={REVIEW_STATUS_STYLE[r.status]} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -60,7 +60,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       items: [
         ...(user.role !== "CLIENTE" ? [{ href: "/tareas", label: "Tareas", icon: "tareas" as const, badge: tasksToReview }] : []),
         ...(!isProject ? [{ href: "/", label: "Reportes", icon: "reportes" as const, badge: pendingEdits }] : []),
-        ...(user.role !== "CLIENTE" ? [{ href: "/revisiones", label: "Revisiones", icon: "revisiones" as const, badge: reviewBadge }] : []),
+        ...([{ href: "/revisiones", label: "Revisiones", icon: "revisiones" as const, badge: reviewBadge }]),
         ...(user.role !== "CLIENTE" ? [{ href: "/baul", label: "Baúl", icon: "baul" as const }, { href: "/retas", label: "Las Retas", icon: "retas" as const }] : []),
         ...(user.role === "ADMIN" || user.role === "EDITOR" ? [{ href: "/novedades", label: "Novedades", icon: "novedades" as const, dot: hasNews }] : []),
         ...(isOps || isProject ? [{ href: "/meta", label: "Campañas Meta", icon: "meta" as const }] : []),
