@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Bookmark, ChevronLeft, ChevronRight, Heart, MessageCircle, Send, Share2, ThumbsUp } from "lucide-react";
 import { Modal } from "@/components/modal";
 import { assetUrl, channelsOf, type AdFields } from "@/lib/reviews";
+import { FbMosaic } from "@/components/post-preview";
 import { AdPreview, type AdAsset } from "@/components/ad-preview";
 import { cn } from "@/lib/utils";
 
@@ -75,6 +76,7 @@ export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, co
   const short = copy.length > 125 && !more;
 
   const isAd = kind === "AD";
+  const album = kind === "CARRUSEL" && assets.length > 1 && !isVideo && format !== "STORY";
   const adBody = (
     <div className="space-y-4">
       <AdPreview clientId={clientId} clientName={clientName} hasLogo={hasLogo} copy={copy} assets={assets} ad={ad} channel={channel} />
@@ -106,15 +108,15 @@ export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, co
             <div className="w-full max-w-[420px] overflow-hidden rounded-xl border border-[#dadde1] bg-white text-[13.5px]">
               <div className="flex items-center gap-2.5 px-3 py-2.5">
                 {avatar(38)}
-                <div className="min-w-0"><p className="truncate font-semibold">{clientName}</p><p className="text-xs text-[#65676b]">Publicidad · Ahora · 🌐</p></div>
+                <div className="min-w-0"><p className={cn("font-semibold", !album && "truncate")}>{clientName}{album && <span className="font-normal text-[#65676b]"> agregó {assets.length} fotos nuevas al álbum</span>}</p><p className="text-xs text-[#65676b]">{kind === "AD" ? "Publicidad · " : ""}Ahora · 🌐</p></div>
                 <span className="ml-auto text-lg text-[#65676b]">⋯</span>
               </div>
               <p className="whitespace-pre-wrap px-3 pb-2.5 leading-snug">
                 {short ? `${copy.slice(0, 125).trimEnd()}… ` : copy}
                 {copy.length > 125 && <button type="button" className="font-medium text-[#65676b]" onClick={() => setMore((v) => !v)}>{more ? " Ver menos" : "Ver más"}</button>}
               </p>
-              {media()}
-              {dots()}
+              {album ? <FbMosaic assets={assets} /> : media()}
+              {album ? null : dots()}
               <div className="flex items-center justify-around border-t border-[#e4e6eb] py-2 text-[13px] font-semibold text-[#65676b]">
                 <span className="flex items-center gap-1.5"><ThumbsUp size={16} /> Me gusta</span><span className="flex items-center gap-1.5"><MessageCircle size={16} /> Comentar</span><span className="flex items-center gap-1.5"><Share2 size={16} /> Compartir</span>
               </div>
@@ -126,7 +128,10 @@ export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, co
                 <p className="font-semibold">{user}</p>
                 <span className="ml-auto text-lg">⋯</span>
               </div>
-              {media()}
+              <div className="relative">
+                {media()}
+                {album && <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2.5 py-0.5 text-[11px] text-white">Carrusel</span>}
+              </div>
               <div className="flex items-center gap-3.5 px-3 pt-2.5"><Heart size={22} /><MessageCircle size={22} /><Send size={22} /><Bookmark size={22} className="ml-auto" /></div>
               {dots()}
               <p className="px-3 pb-3 pt-1.5 leading-snug"><strong>{user}</strong>{" "}

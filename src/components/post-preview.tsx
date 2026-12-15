@@ -16,13 +16,38 @@ export const FORMATS: { value: Format; label: string; ratio: string }[] = [
 ];
 export const NETWORK_LABEL: Record<Network, string> = { FACEBOOK: "Facebook", INSTAGRAM: "Instagram" };
 
+/** Mosaico de un álbum de Facebook: 2 fotos lado a lado, 3 (una grande), 4 en cuadrícula y 5 o más con «+N» en la última. */
+export function FbMosaic({ assets }: { assets: PreviewAsset[] }) {
+  const n = assets.length;
+  const shown = assets.slice(0, 5);
+  const extra = n - shown.length;
+  const cell = (a: PreviewAsset, cls: string, more?: number) => (
+    <div key={a.id} className={cn("relative overflow-hidden bg-black/5", cls)}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- archivo protegido de la propia app */}
+      <img src={assetUrl(a.id)} alt="Foto del álbum" className="h-full w-full object-cover" />
+      {!!more && <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-3xl font-semibold text-white">+{more}</span>}
+    </div>
+  );
+  if (n === 1) return <div className="aspect-square w-full">{cell(shown[0], "h-full w-full")}</div>;
+  if (n === 2) return <div className="grid aspect-square w-full grid-cols-2 gap-0.5">{shown.map((a) => cell(a, "h-full"))}</div>;
+  if (n === 3) return <div className="grid aspect-square w-full grid-cols-2 grid-rows-2 gap-0.5">{cell(shown[0], "col-span-2")}{cell(shown[1], "")}{cell(shown[2], "")}</div>;
+  if (n === 4) return <div className="grid aspect-square w-full grid-cols-2 grid-rows-2 gap-0.5">{shown.map((a) => cell(a, ""))}</div>;
+  return (
+    <div className="grid aspect-square w-full grid-cols-6 grid-rows-5 gap-0.5">
+      {cell(shown[0], "col-span-3 row-span-3")}{cell(shown[1], "col-span-3 row-span-3")}
+      {cell(shown[2], "col-span-2 row-span-2")}{cell(shown[3], "col-span-2 row-span-2")}{cell(shown[4], "col-span-2 row-span-2", extra)}
+    </div>
+  );
+}
+
 const handle = (name: string) => name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 28) || "tumarca";
 
 /**
  * La publicación tal como se verá en Facebook o Instagram (cuadrada, vertical o historia), dentro de la página.
  * Es referencial: el aspecto final puede variar ligeramente según el dispositivo.
  */
-export function PostPreview({ clientId, clientName, hasLogo, copy, assets, network, format, idx, onIdx, videoRef }: {
+export function PostPreview({ clientId, clientName, hasLogo, copy, assets, network, format, idx, onIdx, videoRef, kind }: {
+  kind?: string | null;
   clientId: string; clientName: string; hasLogo: boolean; copy: string; assets: PreviewAsset[]; network: Network; format: Format; idx: number; onIdx: (i: number) => void; videoRef?: Ref<HTMLVideoElement>;
 }) {
   const [more, setMore] = useState(false);
@@ -61,6 +86,7 @@ export function PostPreview({ clientId, clientName, hasLogo, copy, assets, netwo
     <div className="flex justify-center gap-1.5 py-2">{assets.map((a, i) => <button key={a.id} type="button" aria-label={`Ir a la imagen ${i + 1}`} onClick={() => onIdx(i)} className={cn("h-2 w-2 rounded-full", i === idx ? "bg-[#1877f2]" : "bg-zinc-300")} />)}</div>
   ) : null;
 
+  const album = kind === "CARRUSEL" && assets.length > 1 && !isVideo; // tipo ÁLBUM: mosaico en Facebook, carrusel en Instagram
   const text = !long || more ? copy : `${copy.slice(0, 125).trimEnd()}… `;
 
   return (
@@ -77,15 +103,15 @@ export function PostPreview({ clientId, clientName, hasLogo, copy, assets, netwo
         <div className="w-full max-w-[460px] overflow-hidden rounded-xl border border-[#dadde1] bg-white text-[14px]">
           <div className="flex items-center gap-2.5 px-3 py-2.5">
             {avatar(40)}
-            <div className="min-w-0"><p className="truncate font-semibold">{clientName}</p><p className="text-xs text-[#65676b]">Ahora · 🌐</p></div>
+            <div className="min-w-0"><p className={cn("font-semibold", !album && "truncate")}>{clientName}{album && <span className="font-normal text-[#65676b]"> agregó {assets.length} fotos nuevas al álbum</span>}</p><p className="text-xs text-[#65676b]">Ahora · 🌐</p></div>
             <span className="ml-auto text-lg text-[#65676b]">⋯</span>
           </div>
           <p className="whitespace-pre-wrap px-3 pb-2.5 leading-snug">
             {text}
             {long && <button type="button" className="font-medium text-[#65676b]" onClick={() => setMore((v) => !v)}>{more ? " Ver menos" : "Ver más"}</button>}
           </p>
-          {media()}
-          {dots()}
+          {album ? <FbMosaic assets={assets} /> : media()}
+          {album ? null : dots()}
           <div className="flex items-center justify-around border-t border-[#e4e6eb] py-2 text-[13px] font-semibold text-[#65676b]">
             <span className="flex items-center gap-1.5"><ThumbsUp size={16} /> Me gusta</span><span className="flex items-center gap-1.5"><MessageCircle size={16} /> Comentar</span><span className="flex items-center gap-1.5"><Share2 size={16} /> Compartir</span>
           </div>
@@ -97,7 +123,10 @@ export function PostPreview({ clientId, clientName, hasLogo, copy, assets, netwo
             <p className="font-semibold">{user}</p>
             <span className="ml-auto text-lg">⋯</span>
           </div>
-          {media()}
+          <div className="relative">
+            {media()}
+            {album && <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2.5 py-0.5 text-xs text-white">Carrusel</span>}
+          </div>
           <div className="flex items-center gap-3.5 px-3 pt-2.5"><Heart size={22} /><MessageCircle size={22} /><Send size={22} /><Bookmark size={22} className="ml-auto" /></div>
           {dots()}
           <p className="px-3 pb-3 pt-1.5 leading-snug"><strong>{user}</strong>{" "}

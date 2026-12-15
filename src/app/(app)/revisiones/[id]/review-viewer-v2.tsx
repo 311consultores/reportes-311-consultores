@@ -411,7 +411,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
           <div data-tour="preview" className="space-y-2">
             {slide.kind === "AD" ? (
               <AdPreview key={slide.id} clientId={data.clientId} clientName={data.clientName} hasLogo={data.clientHasLogo} copy={slide.copy} assets={slide.assets} ad={slide.ad} channel={slide.channel} videoRef={video} />
-            ) : <PostPreview clientId={data.clientId} clientName={data.clientName} hasLogo={data.clientHasLogo} copy={slide.copy} assets={slide.assets} network={network} format={format} idx={imgIdx} onIdx={setImgIdx} videoRef={video} />}
+            ) : <PostPreview clientId={data.clientId} clientName={data.clientName} hasLogo={data.clientHasLogo} copy={slide.copy} assets={slide.assets} network={network} format={format} idx={imgIdx} onIdx={setImgIdx} videoRef={video} kind={slide.kind} />}
             {publishLine && <p className="text-center text-sm font-medium text-zinc-600 dark:text-zinc-300">📅 {publishLine}</p>}
           </div>
           {canCompare && (
