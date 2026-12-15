@@ -25,8 +25,8 @@ const handle = (name: string) => name.normalize("NFD").replace(/[̀-ͯ]/g, "").t
  * Simulación de cómo se verá una publicación en Facebook o Instagram (feed cuadrado, vertical o historia).
  * Es referencial: el aspecto final puede variar ligeramente según el dispositivo.
  */
-export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, copy, assets, channel, inline, kind, ad }: {
-  kind?: string | null; ad?: Partial<AdFields> | null; open: boolean; onClose: () => void; inline?: boolean; clientId: string; clientName: string; hasLogo: boolean; copy: string; assets: SimAsset[]; channel: string;
+export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, copy, assets, altAssets, channel, inline, kind, ad }: {
+  altAssets?: SimAsset[]; kind?: string | null; ad?: Partial<AdFields> | null; open: boolean; onClose: () => void; inline?: boolean; clientId: string; clientName: string; hasLogo: boolean; copy: string; assets: SimAsset[]; channel: string;
 }) {
   const [network, setNetwork] = useState<Network>(channelsOf(channel)[0] === "INSTAGRAM" ? "INSTAGRAM" : "FACEBOOK");
   const [format, setFormat] = useState<Format>("SQUARE");
@@ -79,7 +79,7 @@ export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, co
   const album = kind === "CARRUSEL" && assets.length > 1 && !isVideo && format !== "STORY";
   const adBody = (
     <div className="space-y-4">
-      <AdPreview clientId={clientId} clientName={clientName} hasLogo={hasLogo} copy={copy} assets={assets} ad={ad} channel={channel} />
+      <AdPreview clientId={clientId} clientName={clientName} hasLogo={hasLogo} copy={copy} assets={assets} altAssets={altAssets} ad={ad} channel={channel} />
       {!inline && <div className="flex justify-end"><button type="button" className="btn-outline" onClick={onClose}>Cerrar</button></div>}
     </div>
   );

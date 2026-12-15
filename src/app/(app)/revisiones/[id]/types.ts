@@ -1,6 +1,6 @@
 import type { ReviewStatus, SlideStatus } from "@prisma/client";
 
-export type AssetData = { id: string; type: string; name: string; adTitle?: string | null; adCta?: string | null };
+export type AssetData = { id: string; type: string; name: string; adTitle?: string | null; adCta?: string | null; format?: string };
 
 export type CommentData = {
   id: string;
@@ -10,6 +10,7 @@ export type CommentData = {
   authorName: string;
   body: string;
   imageNo: number | null;
+  artFormat?: string | null; // en un AD, sobre qué medida del arte es el ajuste
   videoSec: number | null;
   sentAt: string | null;
   createdAt: string;
@@ -33,7 +34,8 @@ export type SlideData = {
   copyVersion: number;
   prevCopy: string | null; // la versión anterior del copy (para comparar)
   artVersion: number;
-  assets: AssetData[]; // arte actual (el que ve el cliente)
+  assets: AssetData[]; // arte actual (el que ve el cliente); en un AD, el principal 1:1
+  altAssets?: AssetData[]; // solo AD: el arte vigente en 9:16 y 1200×628
   prevAssets: AssetData[]; // arte de la versión anterior
   pendingAssets: AssetData[]; // arte nuevo que el equipo prepara y todavía no aplica (solo equipo)
   comments: CommentData[];

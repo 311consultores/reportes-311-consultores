@@ -1063,6 +1063,7 @@ model ReviewAsset {
   name      String      @db.VarChar(191)
   position  Int
   version   Int         @default(1)
+  format    String      @default("SQUARE") @db.VarChar(10) // solo AD: medida del arte (SQUARE 1:1, STORY 9:16, LANDSCAPE 1200x628)
   adTitle   String?     @db.VarChar(120) // solo AD en carrusel: título de la tarjeta
   adCta     String?     @db.VarChar(24) // solo AD en carrusel: botón de la tarjeta
   createdAt DateTime    @default(now())
@@ -1084,6 +1085,7 @@ model ReviewComment {
   body         String        @db.Text
   imageNo      Int? // en un carrusel, a qué imagen se refiere (1, 2, 3…)
   videoSec     Int? // en un video, el segundo al que se refiere
+  artFormat    String?       @db.VarChar(10) // en un AD, sobre qué medida del arte es el ajuste (SQUARE, STORY, LANDSCAPE)
   sentAt       DateTime? // vacío = borrador (guardado automático); se llena al enviar los ajustes
   resolvedAt   DateTime? // el equipo ya atendió este ajuste
   resolvedById String?       @db.VarChar(191)

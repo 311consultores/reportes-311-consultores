@@ -39,6 +39,36 @@ export const SLIDE_KINDS = [
   { value: "CARRUSEL", label: "ÁLBUM", style: "bg-[#FF9500]/15 text-[#C93400] dark:text-[#FF9F0A]" },
   { value: "AD", label: "AD", style: "bg-[#007AFF]/15 text-[#0062CC] dark:text-[#4DA3FF]" },
 ] as const;
+/** Medidas del arte de un anuncio (AD) que pide Meta. SQUARE es el arte principal (feed y carrusel). */
+export const AD_FORMATS = [
+  { value: "SQUARE", label: "1:1", size: "1080 × 1080", ratio: 1, where: "Feed de Facebook e Instagram" },
+  { value: "STORY", label: "9:16", size: "1080 × 1920", ratio: 9 / 16, where: "Historias y Reels" },
+  { value: "LANDSCAPE", label: "1200 × 628", size: "1200 × 628", ratio: 1200 / 628, where: "Columna derecha" },
+] as const;
+export type AdFormat = (typeof AD_FORMATS)[number]["value"];
+export const isAdFormat = (v: unknown): v is AdFormat => AD_FORMATS.some((f) => f.value === v);
+export const formatLabel = (v: string | null | undefined) => AD_FORMATS.find((f) => f.value === v)?.label ?? "";
+/** ¿La imagen tiene la proporción de la medida? Acepta un margen de ±2 %. */
+export const ratioOk = (w: number, h: number, format: AdFormat) => {
+  const want = AD_FORMATS.find((f) => f.value === format)!.ratio;
+  return h > 0 && Math.abs(w / h - want) / want <= 0.02;
+};
+
+/** El arte vigente por medida: de cada medida, la versión más alta que ya se aplicó (≤ artVersion). */
+export function pickCurrent<T extends { format: string; version: number }>(assets: T[], artVersion: number): T[] {
+  const best = new Map<string, number>();
+  for (const a of assets) if (a.version <= artVersion) best.set(a.format, Math.max(best.get(a.format) ?? 0, a.version));
+  return assets.filter((a) => a.version === best.get(a.format));
+}
+/** El arte de la versión anterior de cada medida (para comparar «antes y ahora»). */
+export function pickPrev<T extends { format: string; version: number }>(assets: T[], artVersion: number): T[] {
+  const cur = new Map<string, number>();
+  for (const a of assets) if (a.version <= artVersion) cur.set(a.format, Math.max(cur.get(a.format) ?? 0, a.version));
+  const prev = new Map<string, number>();
+  for (const a of assets) if (a.version < (cur.get(a.format) ?? 0)) prev.set(a.format, Math.max(prev.get(a.format) ?? 0, a.version));
+  return assets.filter((a) => a.version === prev.get(a.format));
+}
+
 /** Botones de llamada a la acción de un anuncio (los de Meta más usados). */
 export const AD_CTAS = [
   { value: "LEARN_MORE", label: "Más información" },

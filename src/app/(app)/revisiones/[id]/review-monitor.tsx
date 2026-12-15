@@ -9,7 +9,7 @@ import { CopyEditor } from "@/components/copy-editor";
 import { PostSimulator } from "@/components/post-simulator";
 import { SlideKindPill } from "@/components/slide-kind-pill";
 import { ReviewThumb } from "@/components/review-thumb";
-import { artKind, ART_KIND_LABEL, channelLabel, fmtSec, MAX_ASSETS, MAX_COPY, slideName, REVIEW_STATUS_LABEL, REVIEW_STATUS_STYLE, SLIDE_STATUS_LABEL, SLIDE_STATUS_STYLE } from "@/lib/reviews";
+import { AD_FORMATS, artKind, ART_KIND_LABEL, formatLabel, channelLabel, fmtSec, MAX_ASSETS, MAX_COPY, slideName, REVIEW_STATUS_LABEL, REVIEW_STATUS_STYLE, SLIDE_STATUS_LABEL, SLIDE_STATUS_STYLE } from "@/lib/reviews";
 import { cn } from "@/lib/utils";
 import { SendToClientModal } from "../send-to-client-modal";
 import { DuplicateReviewButton } from "../duplicate-review-button";
@@ -107,7 +107,10 @@ function SlideReview({ reviewId, client, slide: s, index, round, adjusting, focu
   const sent = s.comments.filter((c) => c.sentAt);
   const current = sent.filter((c) => c.round === round);
   const earlier = sent.filter((c) => c.round !== round);
-  const pendingKind = artKind(s.pendingAssets);
+  const isAd = s.kind === "AD";
+  const [fmt, setFmt] = useState<string>("SQUARE");
+  const pendingFmt = isAd ? s.pendingAssets.filter((a) => (a.format ?? "SQUARE") === fmt) : s.pendingAssets;
+  const pendingKind = artKind(pendingFmt);
 
   useEffect(() => setCopy(s.copy), [s.copy]);
 
@@ -126,7 +129,7 @@ function SlideReview({ reviewId, client, slide: s, index, round, adjusting, focu
     for (const f of Array.from(files)) {
       setProgress(`Subiendo ${f.name}…`);
       try {
-        const res = await fetch(`/api/revisiones/${reviewId}/slides/${s.id}/assets`, { method: "POST", headers: { "content-type": mimeOf(f), "x-file-name": encodeURIComponent(f.name) }, body: f });
+        const res = await fetch(`/api/revisiones/${reviewId}/slides/${s.id}/assets`, { method: "POST", headers: { "content-type": mimeOf(f), "x-file-name": encodeURIComponent(f.name), "x-art-format": isAd ? fmt : "SQUARE" }, body: f });
         const j = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
         if (!res.ok || !j.id) { onError(j.error ?? "No se pudo subir el archivo"); break; }
       } catch {
@@ -169,16 +172,26 @@ function SlideReview({ reviewId, client, slide: s, index, round, adjusting, focu
           </div>
           <div>
             <p className="label">Arte nuevo</p>
+            {isAd && (
+              <div className="mb-2 flex flex-wrap items-center gap-2" role="group" aria-label="Medida del arte que vas a subir">
+                <span className="text-xs text-zinc-500">Medida:</span>
+                {AD_FORMATS.map((f) => (
+                  <button key={f.value} type="button" aria-pressed={fmt === f.value} onClick={() => setFmt(f.value)} className={cn("rounded-full border px-3 py-1 text-xs font-medium", fmt === f.value ? "border-transparent bg-foreground text-background" : "border-black/10 dark:border-white/15")}>{f.label}</button>
+                ))}
+                <span className="text-xs text-zinc-500">Sube solo la medida que cambió.</span>
+              </div>
+            )}
             <div className="flex flex-wrap items-start gap-3">
               {s.pendingAssets.map((a, i) => (
                 <div key={a.id} className="relative">
                   <ReviewThumb asset={a} index={i} className="h-24 w-24" />
+                  {isAd && <span className="absolute bottom-1 left-1 rounded-full bg-black/60 px-1.5 text-[10px] text-white">{formatLabel(a.format)}</span>}
                   <button type="button" aria-label={`Quitar ${a.name}`} onClick={() => run(() => deleteAsset(a.id))} className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white"><X size={12} /></button>
                 </div>
               ))}
-              {(pendingKind === "NONE" || (pendingKind !== "VIDEO" && s.pendingAssets.length < MAX_ASSETS)) && (
+              {(isAd && fmt !== "SQUARE" ? pendingFmt.length === 0 : pendingKind === "NONE" || (pendingKind !== "VIDEO" && pendingFmt.length < MAX_ASSETS)) && (
                 <label className="flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-black/15 text-center text-xs text-zinc-500 hover:bg-black/[0.03] dark:border-white/20 dark:hover:bg-white/5">
-                  <Upload size={16} />Subir arte nuevo
+                  <Upload size={16} />Subir arte nuevo{isAd ? ` (${formatLabel(fmt)})` : ""}
                   <input type="file" className="hidden" multiple accept="image/jpeg,image/png,video/mp4,video/webm,video/quicktime" onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
                 </label>
               )}
@@ -195,7 +208,7 @@ function SlideReview({ reviewId, client, slide: s, index, round, adjusting, focu
         </div>
       )}
 
-      <PostSimulator open={sim} onClose={() => setSim(false)} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={s.copy} assets={s.assets} channel={s.channel} kind={s.kind} ad={s.ad} />
+      <PostSimulator open={sim} onClose={() => setSim(false)} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={s.copy} assets={s.assets} altAssets={s.altAssets} channel={s.channel} kind={s.kind} ad={s.ad} />
 
       {earlier.length > 0 && (
         <details className="text-sm">
@@ -213,7 +226,7 @@ function AdjustRow({ c, editable, onRun }: { c: CommentData; editable: boolean; 
     <div className="rounded-xl border border-black/5 p-3 text-sm dark:border-white/10">
       <p className="mb-1 text-xs text-zinc-500">
         <strong className="text-foreground">{c.authorName}</strong> · {c.target === "COPY" ? "Copy" : "Arte"}
-        {c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""} · ronda {c.round} · {c.sentAt ? when(c.sentAt) : ""}
+        {c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.artFormat ? ` · medida ${formatLabel(c.artFormat)}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""} · ronda {c.round} · {c.sentAt ? when(c.sentAt) : ""}
       </p>
       <p className="whitespace-pre-wrap">{c.body}</p>
       {editable ? (
