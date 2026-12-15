@@ -18,8 +18,7 @@ const base = [
   { t: "bullets", x: [
     "<b>Vista previa en vivo:</b> al abrir una publicación, a la derecha ves cómo quedará en Facebook o Instagram (cuadrado, vertical o historia) mientras escribes.",
     "<b>Listo para publicar:</b> una lista te dice qué falta (copy, arte, tipo, fecha límite, correos y responsables) con un enlace para ir a corregirlo. El botón «Publicar al cliente» se habilita cuando todo está completo.",
-    "<b>Subida rápida:</b> arrastra varias imágenes o videos de una vez; se crea una publicación por archivo (o un solo carrusel si marcas esa casilla).",
-    "<b>Tipo sugerido:</b> según el arte se sugiere VIDEO, CARRUSEL o BANNER. Sigue siendo un campo que puedes cambiar.",
+    "<b>Tipo sugerido:</b> según el arte se sugiere VIDEO, ÁLBUM o BANNER. Sigue siendo un campo que puedes cambiar.",
     "<b>Duplicar publicación:</b> el ícono de copiar copia texto, tipo y canales, sin arte ni fecha.",
     "<b>Duplicar revisión:</b> crea un borrador nuevo con los textos, tipos y canales; el arte y las fechas se capturan de nuevo y el cliente no recibe ningún aviso.",
     "<b>Aplicar a todas:</b> pon el mismo canal, fecha o tipo en todas las publicaciones de un jalón.",
