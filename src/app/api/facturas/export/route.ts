@@ -25,18 +25,18 @@ export async function GET(req: Request) {
   const where: Prisma.InvoiceWhereInput = { AND: [filtersToWhere(f), statusWhere(f.estado, today)] };
   const rows = await prisma.invoice.findMany({
     where,
-    include: { client: { select: { companyName: true } }, createdBy: { select: { name: true } } },
+    include: { client: { select: { companyName: true } }, createdBy: { select: { name: true } }, payments: { where: { voidedAt: null }, select: { amount: true } } },
     orderBy: { sentAt: "desc" },
     take: 5000,
   });
 
-  const head = ["Tipo", "Número", "Cliente", "RFC", "Descripción", "Software", "Subtotal", "IVA", "Total", "Fecha límite", "Estatus", "Fecha de envío", "Fecha de cobro", "Cuenta receptora", "Registró"];
+  const head = ["Tipo", "Número", "Cliente", "RFC", "Descripción", "Software", "Subtotal", "IVA", "Total", "Abonado", "Saldo", "Fecha límite", "Estatus", "Fecha de envío", "Fecha de cobro", "Cuenta receptora", "Registró"];
   const lines = [head.map(cell).join(",")];
   for (const r of rows) {
     lines.push(
       [
         KIND_LABEL[r.kind], r.number, r.client.companyName, r.rfc, r.description, r.isSoftware ? "Sí" : "No",
-        r.subtotal.toFixed(2), r.vat.toFixed(2), r.total.toFixed(2), isoDate(r.dueDate), STATUS_LABEL[displayStatus(r, today)],
+        r.subtotal.toFixed(2), r.vat.toFixed(2), r.total.toFixed(2), (r.payments.reduce((a, p) => a + p.amount.toNumber(), 0)).toFixed(2), (r.status === "ENVIADA" ? r.total.toNumber() - r.payments.reduce((a, p) => a + p.amount.toNumber(), 0) : 0).toFixed(2), isoDate(r.dueDate), STATUS_LABEL[displayStatus(r, today)],
         stamp(r.sentAt), r.collectedOn ? isoDate(r.collectedOn) : "", r.account ? accountLabel(r.account) : "", r.createdBy.name,
       ].map(cell).join(","),
     );

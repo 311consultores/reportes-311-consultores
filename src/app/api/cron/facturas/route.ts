@@ -36,13 +36,14 @@ export async function GET(req: Request) {
 
   const overdue = await prisma.invoice.findMany({
     where: { status: "ENVIADA", dueDate: { lt: dateOnly(today) } },
-    include: { client: { select: { companyName: true } } },
+    include: { client: { select: { companyName: true } }, payments: { where: { voidedAt: null }, select: { amount: true } } },
     orderBy: { dueDate: "asc" },
   });
   if (overdue.length === 0) return Response.json({ ok: true, vencidas: 0 });
 
   const dayMs = 86_400_000;
-  const totalCents = overdue.reduce((s, i) => s + decimalToCents(i.total), 0);
+  const balanceOf = (i: (typeof overdue)[number]) => decimalToCents(i.total) - i.payments.reduce((a, p) => a + decimalToCents(p.amount), 0); // saldo: lo ya abonado no se cobra
+  const totalCents = overdue.reduce((s, i) => s + balanceOf(i), 0);
   const logo = await readLogo311();
   const mail = facturasVencidasEmail({
     items: overdue.map((i) => ({
@@ -50,7 +51,7 @@ export async function GET(req: Request) {
       kind: KIND_LABEL[i.kind],
       number: i.number,
       description: i.description,
-      total: formatCents(decimalToCents(i.total)),
+      total: formatCents(balanceOf(i)),
       dueDate: fmtDate(i.dueDate),
       daysLate: Math.max(1, Math.round((dateOnly(today).getTime() - dateOnly(isoDate(i.dueDate)).getTime()) / dayMs)),
     })),

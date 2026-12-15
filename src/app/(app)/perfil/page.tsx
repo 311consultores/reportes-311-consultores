@@ -11,6 +11,7 @@ export default async function ProfilePage() {
   const me = await requireUser(STAFF_ROLES);
   const isTeam = me.role === "TEAM_311";
   const linked = me.role === "ADMIN" ? await getLinkedAccount(me.id, me.role) : null;
+  const bdayMsgs = me.role === "CLIENTE" ? [] : await prisma.birthdayMessage.findMany({ where: { toUserId: me.id }, orderBy: { createdAt: "desc" }, select: { id: true, body: true, year: true, fromUser: { select: { name: true } } } });
   const [row, projects] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: me.id }, select: { email: true, birthday: true, photoUrl: true, phone: true } }),
     prisma.project.findMany({
@@ -46,6 +47,24 @@ export default async function ProfilePage() {
         <section className="card space-y-3">
           <h2 className="text-lg font-semibold tracking-tight">Cambio de perfil</h2>
           <LinkAccount linked={linked ? { name: linked.name, roleLabel: ROLE_LABEL[linked.role] } : null} />
+        </section>
+      )}
+
+      {me.role !== "CLIENTE" && (
+        <section id="cumple" className="card space-y-3">
+          <h2 className="text-lg font-semibold tracking-tight">Mis mensajes de cumpleaños</h2>
+          {bdayMsgs.length === 0 ? (
+            <p className="meta">Aquí aparecerán los mensajes que tus compañeros te dejen el día de tu cumpleaños.</p>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {bdayMsgs.map((m) => (
+                <li key={m.id} className="rounded-xl bg-black/[0.03] p-3 dark:bg-white/5">
+                  <p className="whitespace-pre-wrap">{m.body}</p>
+                  <p className="mt-1 text-xs text-zinc-500">{m.fromUser.name} · {m.year}</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 

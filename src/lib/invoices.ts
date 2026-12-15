@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSetting, setSetting } from "@/lib/branding";
 import type { CurrentUser } from "@/lib/auth";
-import { dateOnly, isValidIsoDate, monthRange, todayMx } from "@/lib/finance";
+import { centsToDecimal, dateOnly, decimalToCents, isValidIsoDate, monthRange, todayMx } from "@/lib/finance";
 
 /** Los clientes solo ven las facturas y recibos de su empresa. */
 export function invoiceScope(user: CurrentUser): Prisma.InvoiceWhereInput {
@@ -82,12 +82,13 @@ export function statusWhere(estado: InvoiceFilters["estado"], today = todayMx())
 
 /** Facturas y recibos vencidos (Enviada con fecha límite pasada) para el aviso fijo y el correo diario. */
 export async function overdueSummary(today = todayMx()) {
-  const where: Prisma.InvoiceWhereInput = { status: "ENVIADA", dueDate: { lt: dateOnly(today) } };
-  const [count, sum] = await Promise.all([
-    prisma.invoice.count({ where }),
-    prisma.invoice.aggregate({ where, _sum: { total: true } }),
-  ]);
-  return { count, total: sum._sum.total };
+  const rows = await prisma.invoice.findMany({
+    where: { status: "ENVIADA", dueDate: { lt: dateOnly(today) } },
+    select: { total: true, payments: { where: { voidedAt: null }, select: { amount: true } } },
+  });
+  // Lo vencido es el saldo: el total menos lo ya abonado
+  const cents = rows.reduce((s, r) => s + decimalToCents(r.total) - r.payments.reduce((a, p) => a + decimalToCents(p.amount), 0), 0);
+  return { count: rows.length, total: centsToDecimal(cents) };
 }
 
 // ---------- Datos bancarios (los captura el Admin; no van en el código) ----------

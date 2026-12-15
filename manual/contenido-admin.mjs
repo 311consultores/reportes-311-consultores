@@ -318,3 +318,6 @@ aplicarE26(secciones, "admin");
 
 import { aplicarE27 } from "./contenido-e27.mjs";
 aplicarE27(secciones, "admin");
+
+import { aplicarE28 } from "./contenido-e28.mjs";
+aplicarE28(secciones, "admin");

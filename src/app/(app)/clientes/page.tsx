@@ -25,7 +25,6 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     createdAt: c.createdAt.toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" }),
     projects: c.projects.map((p) => ({ id: p.id, projectName: p.projectName, projectEmails: p.projectEmails, responsible: fullName(p.responsibleName, p.responsibleLastName), responsibleName: p.responsibleName ?? "", responsibleLastName: p.responsibleLastName ?? "" })),
     hasConstancia: !!c.constanciaUrl,
-    newReviewUx: c.newReviewUx,
     // El PROJECT 311 no recibe datos fiscales ni de contacto: ni siquiera viajan al navegador
     values: readOnly
       ? { companyName: c.companyName, requiresInvoice: false, legalName: "", rfc: "", street: "", colonia: "", postalCode: "", city: "", state: "", contactName: "", contactLastName: "", contactPhone: "", contactEmail: "", billingName: "", billingLastName: "", billingPhone: "", billingEmail: "" }

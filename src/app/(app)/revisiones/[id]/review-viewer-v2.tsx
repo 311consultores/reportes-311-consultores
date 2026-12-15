@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, FileDown, Pencil, Plus, Send, Trash2, Undo2, X } from "lucide-react";
+import { setReviewerName } from "@/app/actions/review-access";
 import { approveRemaining, approveSlide, deleteComment, saveComment, sendAdjustments, startReview, undoApproval } from "@/app/actions/reviews";
 import { BeforeAfter } from "@/components/before-after";
 import { GuidedTour, type TourStep } from "@/components/guided-tour";
@@ -39,7 +40,7 @@ const TOUR: TourStep[] = [
  * Visor del cliente, nuevo diseño (piloto): una publicación por pantalla, vista como saldrá en la red social, con «Aprobar» y «Pedir un cambio»,
  * resumen antes de enviar, «Deshacer» tras aprobar y recorrido guiado. Los comentarios se guardan solos, igual que antes.
  */
-export function ReviewViewerV2({ data, meId, whatsapp = null }: { data: ReviewData; meId: string; whatsapp?: string | null }) {
+export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = null }: { data: ReviewData; meId: string; whatsapp?: string | null; reviewerName?: string | null }) {
   const router = useRouter();
   // Empieza en la primera publicación que falta por revisar
   const [startIdx] = useState(() => Math.max(0, data.slides.findIndex((s) => s.status !== "APROBADO" && !s.comments.some((c) => !c.sentAt && c.authorId === meId))));
@@ -48,6 +49,10 @@ export function ReviewViewerV2({ data, meId, whatsapp = null }: { data: ReviewDa
   const [screen, setScreen] = useState<Screen>(data.status === "APROBADA" ? "approved" : data.status === "EN_AJUSTES" ? "sent" : "review");
   const [justSent, setJustSent] = useState(false);
   const [intro, setIntro] = useState(data.status === "PUBLICADA" && !data.startedAt);
+  // Sin usuario: se pide el nombre (y, si quiere, el correo) una sola vez, para registrar quién aprueba
+  const [askName, setAskName] = useState(!reviewerName && data.status !== "APROBADA");
+  const [nameDraft, setNameDraft] = useState({ name: "", email: "" });
+  const [nameErr, setNameErr] = useState<string>();
   const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
   const [busy, setBusy] = useState(false);
   const [chooser, setChooser] = useState(false);
@@ -133,6 +138,14 @@ export function ReviewViewerV2({ data, meId, whatsapp = null }: { data: ReviewDa
       if (r.error) return setNotice({ ok: false, text: r.error });
     }
     setDrafts((d) => ({ ...d, [sid]: (d[sid] ?? []).filter((x) => x.key !== dr.key) }));
+  }
+
+  async function saveName() {
+    setBusy(true);
+    const r = await setReviewerName(data.id, nameDraft.name, nameDraft.email);
+    setBusy(false);
+    if (r.error) return setNameErr(r.error);
+    setAskName(false);
   }
 
   async function begin() {
@@ -276,7 +289,6 @@ export function ReviewViewerV2({ data, meId, whatsapp = null }: { data: ReviewDa
         {notice && <p className={cn("text-sm", notice.ok ? "text-[#248A3D]" : "text-destructive")}>{notice.text}</p>}
         <div className="flex flex-wrap justify-center gap-2">
           {approved && <a href={`/api/revisiones/${data.id}/pdf`} className="btn"><FileDown size={16} /> Descargar PDF resumen</a>}
-          <Link href="/revisiones" className={approved ? "btn-outline" : "btn"}>Volver a mis revisiones</Link>
           <button type="button" className="btn-outline" onClick={() => setScreen("review")}>Ver mis publicaciones</button>
         </div>
         <WhatsappButton url={whatsapp} />
@@ -363,7 +375,6 @@ export function ReviewViewerV2({ data, meId, whatsapp = null }: { data: ReviewDa
     <div className="space-y-4 pb-36 lg:pb-6">
       <header className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <Link href="/revisiones" className="btn-outline px-3 py-1.5 text-sm"><ArrowLeft size={15} /> Mis revisiones</Link>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg font-semibold tracking-tight">{data.title}</h1>
             <p className="meta truncate">{data.projectName}{data.round > 1 ? " · Segunda revisión" : ""}</p>
@@ -470,10 +481,20 @@ export function ReviewViewerV2({ data, meId, whatsapp = null }: { data: ReviewDa
         <div className="flex justify-end gap-2"><button type="button" className="btn-outline" onClick={() => setAskClear(false)}>Cancelar</button><button type="button" className="btn bg-[#34C759]" disabled={busy} onClick={() => approve(true)}>Quitar y aprobar</button></div>
       </Modal>
 
-      <Modal open={intro} onClose={() => router.push("/revisiones")} title="¡Gracias por dedicarle tiempo a esta revisión!" subtitle={data.title}>
+      <Modal open={askName} onClose={() => {}} title="Antes de empezar" subtitle={data.title}>
+        <p className="text-sm leading-relaxed">Escribe tu nombre para que quede registrado quién revisa y aprueba tus publicaciones.</p>
+        <div className="space-y-3">
+          <div><label className="label" htmlFor="rv-name">Tu nombre</label><input id="rv-name" className="input" maxLength={80} autoFocus value={nameDraft.name} onChange={(e) => setNameDraft((d) => ({ ...d, name: e.target.value }))} /></div>
+          <div><label className="label" htmlFor="rv-mail">Tu correo (opcional)</label><input id="rv-mail" type="email" className="input" maxLength={191} value={nameDraft.email} onChange={(e) => setNameDraft((d) => ({ ...d, email: e.target.value }))} /></div>
+        </div>
+        {nameErr && <p className="text-sm text-destructive">{nameErr}</p>}
+        <div className="flex justify-end"><button type="button" className="btn" disabled={busy} onClick={saveName}>Continuar</button></div>
+      </Modal>
+
+      <Modal open={intro && !askName} onClose={() => setIntro(false)} title="¡Gracias por dedicarle tiempo a esta revisión!" subtitle={data.title}>
         <p className="rounded-xl bg-[#007AFF]/10 px-3 py-2 text-sm font-medium">Son <strong>{slides.length} {slides.length === 1 ? "publicación" : "publicaciones"}</strong>: te tomará unos <strong>{estimateMinutes(slides.length)} minutos</strong>.</p>
         <p className="text-sm leading-relaxed">Te sugerimos terminarla en una sola sesión, sin dejarla a medias, para no retrasar la publicación de tu contenido. Tus respuestas se guardan solas.</p>
-        <div className="flex justify-end gap-2"><button type="button" className="btn-outline" onClick={() => router.push("/revisiones")}>Ahora no</button><button type="button" className="btn" disabled={busy} onClick={begin}>Comenzar revisión</button></div>
+        <div className="flex justify-end gap-2"><button type="button" className="btn-outline" onClick={() => setIntro(false)}>Verla primero</button><button type="button" className="btn" disabled={busy} onClick={begin}>Comenzar revisión</button></div>
       </Modal>
 
       <GuidedTour steps={TOUR} open={tour} onClose={() => setTour(false)} onFinish={finishTour} />

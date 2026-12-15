@@ -36,6 +36,7 @@ export type NewEntry = {
   occurredOn: Date;
   createdById: string;
   invoiceId?: string;
+  paymentId?: string;
   expenseId?: string;
   movementId?: string;
   loanId?: string;
@@ -55,6 +56,7 @@ export async function writeEntries(db: Db, entries: NewEntry[]) {
       occurredOn: e.occurredOn,
       createdById: e.createdById,
       invoiceId: e.invoiceId ?? null,
+      paymentId: e.paymentId ?? null,
       expenseId: e.expenseId ?? null,
       movementId: e.movementId ?? null,
       loanId: e.loanId ?? null,

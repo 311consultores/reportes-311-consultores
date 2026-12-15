@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Download, Landmark, Plus } from "lucid
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { dateOnly, displayStatus, fmtDate, fmtDateTime, formatDecimal, KIND_LABEL, accountLabel, todayMx } from "@/lib/finance";
+import { dateOnly, displayStatus, fmtDate, fmtDateTime, formatCents, formatDecimal, decimalToCents, KIND_LABEL, accountLabel, todayMx } from "@/lib/finance";
 import { filtersToWhere, invoiceOrderBy, invoiceScope, parseFilters, statusWhere, type InvoiceFilters } from "@/lib/invoices";
 import { InvoiceForm } from "./invoice-form";
 import { StatusSelect } from "./status-select";
@@ -48,10 +48,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const base: Prisma.InvoiceWhereInput = { AND: [invoiceScope(user), filtersToWhere(f)] };
   const where: Prisma.InvoiceWhereInput = { AND: [base, statusWhere(f.estado, today)] };
 
-  const [rows, total, clients, facturado, cobrado, pendiente, vencido] = await Promise.all([
+  const [rows, total, clients, facturado, cobrado, openRows] = await Promise.all([
     prisma.invoice.findMany({
       where,
-      include: { client: { select: { companyName: true } }, files: { where: { removedAt: null }, orderBy: { createdAt: "asc" } } },
+      include: { client: { select: { companyName: true } }, files: { where: { removedAt: null }, orderBy: { createdAt: "asc" } }, payments: { where: { voidedAt: null }, select: { amount: true } } },
       orderBy: invoiceOrderBy(f),
       take: MAX_ROWS,
     }),
@@ -59,9 +59,16 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     isClient ? Promise.resolve([]) : prisma.client.findMany({ select: { id: true, companyName: true, rfc: true }, orderBy: { companyName: "asc" } }),
     isClient ? null : prisma.invoice.aggregate({ where: { AND: [base, { status: { not: "CANCELADA" } }] }, _sum: { total: true } }), // las canceladas no se suman
     isClient ? null : prisma.invoice.aggregate({ where: { AND: [base, { status: "PAGADA" }] }, _sum: { total: true } }),
-    isClient ? null : prisma.invoice.aggregate({ where: { AND: [base, { status: "ENVIADA", dueDate: { gte: t } }] }, _sum: { total: true } }),
-    isClient ? null : prisma.invoice.aggregate({ where: { AND: [base, { status: "ENVIADA", dueDate: { lt: t } }] }, _sum: { total: true } }),
+    // Enviadas (con o sin abonos): de aquí salen el saldo pendiente, el vencido y lo abonado
+    isClient ? [] : prisma.invoice.findMany({ where: { AND: [base, { status: "ENVIADA" }] }, select: { total: true, dueDate: true, payments: { where: { voidedAt: null }, select: { amount: true } } } }),
   ]);
+  let pendCents = 0, vencCents = 0, abonosCents = 0;
+  for (const o of openRows) {
+    const ab = o.payments.reduce((a, p) => a + decimalToCents(p.amount), 0);
+    const saldo = decimalToCents(o.total) - ab;
+    abonosCents += ab;
+    if (o.dueDate.getTime() >= t.getTime()) pendCents += saldo; else vencCents += saldo;
+  }
 
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(f)) if (v && !(k === "fecha" && !f.mes)) qs.set(k, v);
@@ -69,6 +76,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const filtered = !!(f.estado || f.tipo || f.cliente || f.mes || f.q);
   const isAdmin = user.role === "ADMIN";
   const sum = (a: typeof facturado) => formatDecimal(a?._sum.total ?? 0);
+  const cobradoCents = decimalToCents(cobrado?._sum.total ?? 0) + abonosCents;
 
   return (
     <div className="space-y-6">
@@ -82,9 +90,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       {!isClient && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi label="Facturado" value={sum(facturado)} hint="Todo lo registrado, sin canceladas" />
-          <Kpi label="Cobrado" value={sum(cobrado)} hint="Documentos pagados" tone="green" />
-          <Kpi label="Pendiente por cobrar" value={sum(pendiente)} hint="Enviadas dentro de su plazo" tone="blue" />
-          <Kpi label="Vencido" value={sum(vencido)} hint="Enviadas con fecha límite pasada" tone="red" />
+          <Kpi label="Cobrado" value={formatCents(cobradoCents)} hint="Documentos pagados y abonos" tone="green" />
+          <Kpi label="Pendiente por cobrar" value={formatCents(pendCents)} hint="Saldo de las enviadas dentro de su plazo" tone="blue" />
+          <Kpi label="Vencido" value={formatCents(vencCents)} hint="Saldo de las enviadas con fecha límite pasada" tone="red" />
         </div>
       )}
 
@@ -161,6 +169,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
               {!isClient && <SortTh id="cliente" label="Cliente" f={f} />}
               <SortTh id="descripcion" label="Descripción" f={f} />
               <SortTh id="total" label="Total" f={f} className="text-right" />
+              <th className="th text-right">Abonado</th>
+              <th className="th text-right">Saldo</th>
               <SortTh id="limite" label="Fecha límite" f={f} />
               <SortTh id="estatus" label="Estatus" f={f} />
               <th className="th">Archivos</th>
@@ -171,6 +181,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           <tbody className="divide-y divide-black/5 dark:divide-white/10">
             {rows.map((r) => {
               const st = displayStatus(r, today);
+              const abonado = r.payments.reduce((a, p) => a + decimalToCents(p.amount), 0);
+              const saldo = r.status === "CANCELADA" ? 0 : r.status === "PAGADA" ? 0 : decimalToCents(r.total) - abonado;
               return (
                 <tr key={r.id} className="transition-colors duration-200 hover:bg-black/[0.02] dark:hover:bg-white/[0.04]">
                   {!isClient && <td className="td whitespace-nowrap text-sm">{fmtDateTime(r.sentAt)}</td>}
@@ -182,10 +194,12 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                   {!isClient && <td className="td text-sm">{r.client.companyName}</td>}
                   <td className="td max-w-xs text-sm">{r.description}</td>
                   <td className="td whitespace-nowrap text-right text-sm font-medium">{formatDecimal(r.total)}</td>
+                  <td className="td whitespace-nowrap text-right text-sm text-zinc-500">{abonado > 0 ? formatCents(abonado) : "—"}</td>
+                  <td className="td whitespace-nowrap text-right text-sm font-medium">{r.status === "CANCELADA" ? "—" : formatCents(saldo)}</td>
                   <td className="td whitespace-nowrap text-sm">{fmtDate(r.dueDate)}</td>
                   <td className="td">
                     {!isClient ? (
-                      <StatusSelect id={r.id} kind={r.kind} status={st} today={today} isAdmin={isAdmin} label={`${KIND_LABEL[r.kind]} de ${r.client.companyName}`} totalText={formatDecimal(r.total)} />
+                      <StatusSelect id={r.id} kind={r.kind} status={st} today={today} isAdmin={isAdmin} label={`${KIND_LABEL[r.kind]} de ${r.client.companyName}`} balance={decimalToCents(r.total) - abonado} />
                     ) : (
                       <StatusPill status={st} />
                     )}
@@ -211,7 +225,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
               );
             })}
             {rows.length === 0 && (
-              <tr><td colSpan={isClient ? 6 : 10} className="td py-8 text-center text-zinc-500">{filtered ? "No hay resultados con estos filtros" : "Aún no hay facturas ni recibos registrados"}</td></tr>
+              <tr><td colSpan={isClient ? 8 : 12} className="td py-8 text-center text-zinc-500">{filtered ? "No hay resultados con estos filtros" : "Aún no hay facturas ni recibos registrados"}</td></tr>
             )}
           </tbody>
         </table>

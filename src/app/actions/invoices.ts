@@ -6,7 +6,7 @@ import type { InvoiceKind, PaymentAccount } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import {
-  accountsFor, centsToDecimal, dateOnly, decimalToCents, isValidIsoDate, parseMoney, todayMx, vatOf,
+  accountsFor, centsToDecimal, dateOnly, decimalToCents, formatCents, isValidIsoDate, parseMoney, todayMx, vatOf,
 } from "@/lib/finance";
 import { cleanBankAccounts, saveBankAccounts } from "@/lib/invoices";
 import {
@@ -89,6 +89,9 @@ export async function updateInvoice(_p: State, fd: FormData): Promise<State> {
   if (!inv) return { error: "No se encontró el documento" };
   if (inv.status !== "ENVIADA") return { error: "Solo se puede corregir mientras esté Enviada. Si ya se pagó, pide al Administrador que revierta el pago." };
 
+  if ((await prisma.invoicePayment.count({ where: { invoiceId: inv.id, voidedAt: null } })) > 0 && subtotal !== decimalToCents(inv.subtotal)) {
+    return { error: "Este documento ya tiene abonos: no se puede cambiar el monto. Anula primero los abonos." };
+  }
   const vat = inv.kind === "FACTURA" ? vatOf(subtotal) : 0;
   const next = {
     description: d.description.toUpperCase(),
@@ -116,50 +119,93 @@ export async function updateInvoice(_p: State, fd: FormData): Promise<State> {
   return { ok: true };
 }
 
-/** Marca como pagada: se elige la cuenta que recibió el dinero y la fecha real del cobro. */
-export async function markInvoicePaid(id: string, account: string, collectedOn: string): Promise<{ error?: string }> {
-  const user = await requireUser(["ADMIN"]); // desde el Evolutivo 26, solo el Administrador registra el cobro
-  const inv = await prisma.invoice.findUnique({ where: { id } });
+/**
+ * Registra un cobro o un abono (solo Administrador): monto, cuenta receptora y fecha en que entró el dinero.
+ * El monto puede ser una parte del saldo; cuando los abonos suman el total, el documento pasa solo a Pagada.
+ * Cada abono cuenta como ingreso en su fecha de cobro y se reparte en las cajas en proporción a su monto.
+ */
+export async function addInvoicePayment(id: string, amountText: string, account: string, collectedOn: string): Promise<{ error?: string; closed?: boolean }> {
+  const user = await requireUser(["ADMIN"]);
+  const inv = await prisma.invoice.findUnique({ where: { id }, include: { payments: { where: { voidedAt: null }, select: { amount: true } } } });
   if (!inv) return { error: "No se encontró el documento" };
   if (inv.status === "CANCELADA") return { error: "Este documento está cancelado. Reactívalo primero" };
   if (inv.status !== "ENVIADA") return { error: "Este documento ya está pagado" };
+
+  const total = decimalToCents(inv.total);
+  const paid = inv.payments.reduce((s, p) => s + decimalToCents(p.amount), 0);
+  const balance = total - paid;
+  const cents = parseMoney(amountText);
+  if (cents === null) return { error: "El monto debe ser mayor a cero (por ejemplo 2500.50)" };
+  if (cents > balance) return { error: `El abono no puede ser mayor al saldo pendiente (${formatCents(balance)})` };
 
   const allowed = accountsFor(inv.kind as InvoiceKind).find((a) => a.value === account);
   if (!allowed) return { error: "Esa cuenta no puede recibir este tipo de documento" };
   if (!isValidIsoDate(collectedOn)) return { error: "Indica la fecha en que entró el dinero" };
   if (collectedOn > todayMx()) return { error: "La fecha de cobro no puede ser futura" };
 
-  // Reparto del cobro en las cajas (Etapa 2): se guarda "congelado" con los porcentajes de este momento
   const cfg = await getSplitConfig();
-  let lines;
+  let full;
   try {
-    lines = computeDistribution({ subtotal: decimalToCents(inv.subtotal), vat: decimalToCents(inv.vat), isSoftware: inv.isSoftware }, cfg);
+    full = computeDistribution({ subtotal: decimalToCents(inv.subtotal), vat: decimalToCents(inv.vat), isSoftware: inv.isSoftware }, cfg);
   } catch (e) {
     return { error: e instanceof Error ? e.message : "No se pudo calcular el reparto" };
   }
+  const closes = cents === balance;
   const collected = dateOnly(collectedOn);
 
   try {
     await prisma.$transaction(async (tx) => {
-      const upd = await tx.invoice.updateMany({
-        where: { id, status: "ENVIADA" },
-        data: { status: "PAGADA", paidAt: new Date(), collectedOn: collected, account: allowed.value as PaymentAccount, paidById: user.id },
-      });
-      if (upd.count === 0) throw new Error("Este documento ya está pagado");
-      await writeEntries(
-        tx,
-        lines.map((l) => ({ box: l.box, cashType: allowed.type, cents: l.cents, kind: "DISTRIBUCION" as const, occurredOn: collected, createdById: user.id, invoiceId: id })),
-      );
-      const snapshot: DistributionSnapshot = { cfg, cashType: allowed.type, total: decimalToCents(inv.total), lines };
-      await tx.invoice.update({ where: { id }, data: { distribution: JSON.stringify(snapshot) } });
+      // Reparto de este abono: la parte proporcional de cada caja; el último abono toma lo que falte para completar el reparto total
+      let lines: { box: (typeof full)[number]["box"]; cents: number }[];
+      if (closes) {
+        const done = await tx.ledgerEntry.groupBy({ by: ["box"], where: { invoiceId: id }, _sum: { amount: true } });
+        const net = new Map(done.map((d) => [d.box, decimalToCents(d._sum.amount ?? 0)]));
+        lines = full.map((l) => ({ box: l.box, cents: l.cents - (net.get(l.box) ?? 0) }));
+      } else {
+        lines = full.map((l) => ({ box: l.box, cents: Math.floor((l.cents * cents) / total) }));
+        const diff = cents - lines.reduce((s, l) => s + l.cents, 0);
+        const biggest = lines.reduce((m, l, i) => (l.cents > lines[m].cents ? i : m), 0);
+        lines[biggest].cents += diff; // el sobrante de redondeo se queda en la caja más grande
+      }
+      const fresh = await tx.invoice.findUnique({ where: { id }, select: { status: true } });
+      if (fresh?.status !== "ENVIADA") throw new Error("Este documento ya cambió. Actualiza la página e inténtalo de nuevo");
+      const pay = await tx.invoicePayment.create({ data: { invoiceId: id, amount: centsToDecimal(cents), account: allowed.value as PaymentAccount, collectedOn: collected, createdById: user.id } });
+      await writeEntries(tx, lines.filter((l) => l.cents !== 0).map((l) => ({ box: l.box, cashType: allowed.type, cents: l.cents, kind: "DISTRIBUCION" as const, occurredOn: collected, createdById: user.id, invoiceId: id, paymentId: pay.id })));
+      if (closes) {
+        const snapshot: DistributionSnapshot = { cfg, cashType: allowed.type, total, lines: full };
+        await tx.invoice.update({ where: { id }, data: { status: "PAGADA", paidAt: new Date(), collectedOn: collected, account: allowed.value as PaymentAccount, paidById: user.id, distribution: JSON.stringify(snapshot) } });
+      }
     });
   } catch (e) {
     return { error: e instanceof Error ? e.message : "No se pudo registrar el cobro" };
   }
-  await log(id, user.id, "PAID", { account: allowed.value, collectedOn });
-  revalidatePath("/facturas");
-  revalidatePath(`/facturas/${id}`);
-  revalidatePath("/finanzas");
+  await log(id, user.id, closes ? "PAID" : "PAYMENT_ADDED", { amount: centsToDecimal(cents), account: allowed.value, collectedOn, ...(closes && paid > 0 ? { completedWithPayments: true } : {}) });
+  refreshInvoice(id);
+  return { closed: closes };
+}
+
+/** El Administrador anula un abono (con motivo): su ingreso se cancela en las cajas. Si el documento estaba pagado, vuelve a Enviada. */
+export async function voidInvoicePayment(paymentId: string, reason: string): Promise<{ error?: string }> {
+  const user = await requireUser(["ADMIN"]);
+  if (reason.trim().length < 3) return { error: "Escribe el motivo" };
+  const pay = await prisma.invoicePayment.findUnique({ where: { id: paymentId }, include: { invoice: true } });
+  if (!pay || pay.voidedAt) return { error: "El abono no existe o ya está anulado" };
+  if (pay.invoice.status === "CANCELADA") return { error: "El documento está cancelado" };
+  try {
+    await prisma.$transaction(async (tx) => {
+      const out = await tx.ledgerEntry.groupBy({ by: ["box", "cashType"], where: { paymentId }, _sum: { amount: true } });
+      const back = out.map((o) => ({ box: o.box, cashType: o.cashType, cents: -decimalToCents(o._sum.amount ?? 0) })).filter((o) => o.cents !== 0);
+      const blocked = firstNegative(await getBalances(tx), back);
+      if (blocked) throw new Error(`No se puede anular: la caja ${blocked} ya no tiene saldo suficiente para devolver ese reparto (se gastó o se movió). Ajusta primero ese movimiento.`);
+      await writeEntries(tx, back.map((b) => ({ ...b, kind: "REVERSA" as const, occurredOn: dateOnly(todayMx()), createdById: user.id, invoiceId: pay.invoiceId, paymentId, note: "Abono anulado" })));
+      await tx.invoicePayment.update({ where: { id: paymentId }, data: { voidedAt: new Date(), voidedById: user.id, voidReason: reason.trim() } });
+      if (pay.invoice.status === "PAGADA") await tx.invoice.update({ where: { id: pay.invoiceId }, data: { status: "ENVIADA", ...CLEARED } });
+    });
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "No se pudo anular el abono" };
+  }
+  await log(pay.invoiceId, user.id, "PAYMENT_VOIDED", { amount: pay.amount.toString(), reason: reason.trim(), account: pay.account });
+  refreshInvoice(pay.invoiceId);
   return {};
 }
 
@@ -188,6 +234,7 @@ export async function revertInvoicePaid(id: string, reason: string): Promise<{ e
   try {
     await prisma.$transaction(async (tx) => {
       await reversePayment(tx, id, user.id, "Pago revertido");
+      await tx.invoicePayment.updateMany({ where: { invoiceId: id, voidedAt: null }, data: { voidedAt: new Date(), voidedById: user.id, voidReason: "Pago revertido" } });
       await tx.invoice.update({ where: { id }, data: { status: "ENVIADA", ...CLEARED } });
     });
   } catch (e) {
@@ -218,7 +265,10 @@ export async function cancelInvoice(id: string): Promise<{ error?: string }> {
   const wasPaid = inv.status === "PAGADA";
   try {
     await prisma.$transaction(async (tx) => {
-      if (wasPaid) await reversePayment(tx, id, user.id, "Documento cancelado: ingreso cancelado");
+      // Pagada, o con abonos: el ingreso repartido se cancela en todas las cajas
+      const hasPayments = (await tx.invoicePayment.count({ where: { invoiceId: id, voidedAt: null } })) > 0;
+      if (wasPaid || hasPayments) await reversePayment(tx, id, user.id, "Documento cancelado: ingreso cancelado");
+      await tx.invoicePayment.updateMany({ where: { invoiceId: id, voidedAt: null }, data: { voidedAt: new Date(), voidedById: user.id, voidReason: "Documento cancelado" } });
       const upd = await tx.invoice.updateMany({ where: { id, status: inv.status }, data: { status: "CANCELADA", ...CLEARED } });
       if (upd.count === 0) throw new Error("El documento cambió mientras tanto. Actualiza la página e inténtalo de nuevo");
     });

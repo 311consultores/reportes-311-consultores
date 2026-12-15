@@ -6,8 +6,9 @@ import { requireUser } from "@/lib/auth";
 import { deleteObject } from "@/lib/storage";
 import { auditDetails } from "@/lib/consultants";
 import { activateDependents } from "@/lib/task-chain";
+import { deleteReviewData } from "@/lib/review-delete";
 
-type TargetType = "TASK" | "REPORT" | "CLIENT" | "PROJECT" | "INVOICE" | "WORKTASK";
+type TargetType = "TASK" | "REPORT" | "CLIENT" | "PROJECT" | "INVOICE" | "WORKTASK" | "REVIEW";
 
 /** Texto legible del elemento, para el historial de eliminaciones (queda guardado aunque se borre). */
 async function describeTarget(type: TargetType, id: string): Promise<string | null> {
@@ -64,6 +65,7 @@ async function performDeletion(type: TargetType, targetId: string, userId: strin
     await prisma.invoice.delete({ where: { id: invoice.id } }); // su historial se borra en cascada
     return true;
   }
+  if (type === "REVIEW") return deleteReviewData(targetId);
   if (type === "PROJECT") {
     const project = await prisma.project.findUnique({ where: { id: targetId } });
     if (!project) return false;

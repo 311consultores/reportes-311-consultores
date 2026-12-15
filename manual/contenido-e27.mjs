@@ -1,6 +1,6 @@
 // Contenido nuevo de los manuales (Evolutivo 27): panel de Revisiones para el Content Manager.
 const base = [
-  { t: "p", x: "Es un panel nuevo de Revisiones pensado para quien arma las parrillas de publicaciones. Se activa <b>persona por persona</b> (el Administrador lo marca en Configuración). Quien no lo tiene activado sigue viendo el panel de siempre." },
+  { t: "p", x: "Es un panel nuevo de Revisiones pensado para quien arma las parrillas de publicaciones. Desde el Evolutivo 28 es el panel predeterminado para todo el equipo interno (Administrador, Editor, PROJECT 311 y TEAM 311)." },
   { t: "h3", x: "Tablero «Mi día»" },
   { t: "p", x: "Al entrar a <b>Revisiones</b> verás cuatro columnas, de izquierda a derecha, según lo que toca hacer:" },
   { t: "table", head: ["Columna", "Qué hay ahí"], rows: [
@@ -29,14 +29,7 @@ const base = [
   { t: "h3", x: "Avisos" },
   { t: "p", x: "La campanita te avisa cuando el cliente <b>empieza a revisar</b>, además de los avisos que ya existían (ajustes pedidos, revisión aprobada)." },
 ];
-const admin = [
-  { t: "h3", x: "Activar el panel por persona" },
-  { t: "steps", x: [
-    "Entra a <b>Configuración</b> → sección «Nuevo panel de Revisiones para el Content Manager (piloto)».",
-    "Marca a las personas del equipo (Administrador, Editor, PROJECT 311 o TEAM 311) que lo usarán y pulsa <b>Guardar</b>.",
-    "Para quitárselo a alguien, desmárcalo y guarda: vuelve a ver el panel de siempre.",
-  ] },
-];
+const admin = [];
 
 export function aplicarE27(secciones, perfil) {
   const bloques = perfil === "admin" ? [...base, ...admin] : base;

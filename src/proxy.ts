@@ -16,7 +16,7 @@ export async function proxy(req: NextRequest) {
   }
 
   // Los enlaces de los iconos del PDF (/api/adjunto/<id>/<firma>) son públicos: se validan por su firma
-  if (!valid && !PUBLIC.has(pathname) && !pathname.startsWith("/api/adjunto/")) {
+  if (!valid && !PUBLIC.has(pathname) && !pathname.startsWith("/api/adjunto/") && pathname !== "/r" && !pathname.startsWith("/r/")) {
     // Recuerda a dónde iba (p. ej. el enlace de un reporte recibido por correo) para volver tras el login
     const url = new URL("/login", req.url);
     if (pathname !== "/") url.searchParams.set("next", pathname + search);
@@ -31,5 +31,5 @@ export const config = {
   // quedan fuera: su ruta valida la sesión por su cuenta.
   // La subida de evidencias queda fuera del proxy: Next limita a 10 MB el cuerpo de las peticiones que pasan por él,
   // y esa ruta ya valida la sesión por su cuenta (responde 403 si no hay).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons/|api/reports/[^/]+/tasks/[^/]+/evidence|api/tasks/[^/]+/attachments|api/revisiones/[^/]+/slides/[^/]+/assets|api/facturas/[^/]+/archivos|api/reembolsos).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons/|api/reports/[^/]+/tasks/[^/]+/evidence|api/tasks/[^/]+/attachments|api/revisiones/[^/]+/slides/[^/]+/assets|api/facturas/[^/]+/archivos|api/reembolsos|api/revisiones/archivo|api/revisiones/[^/]+/pdf).*)"],
 };

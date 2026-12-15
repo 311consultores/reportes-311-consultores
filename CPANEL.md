@@ -563,6 +563,15 @@ Pulsa **Save** y luego **Restart**. Abre https://reportes.311consultores.com e i
 - **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar; no hay nada en la base de datos que deshacer (basta desmarcar a las personas para regresar al panel de siempre).
 - **Manuales:** Editor v3.6, ADMINISTRADOR v2.6 y PROJECT 311 v2.6.
 
+### Evolutivos 28 y 29 (15 dic 2026) — Revisiones por código, eliminar revisiones, abonos, cumpleaños, novedades y responsables
+- **Migración nueva:** `20261210120000_evolutivo28a.sql` (en `database/migraciones/`). Se corre en phpMyAdmin → pestaña SQL.
+  - Para saber si ya se aplicó: `SHOW COLUMNS FROM Review LIKE 'accessCode';` — si sale una fila, ya está aplicada; no la repitas. (También `SHOW TABLES LIKE 'InvoicePayment';`.)
+- Subir `app.zip` (carpeta `app` adentro; se extrae en `reportes311/` para que quede `reportes311/app/server.js`), reiniciar y abrir `/api/health`. El Evolutivo 29 no necesita migración.
+- **Qué incluye:** panel nuevo de Revisiones para todos; acceso del cliente con código de 4 números en `/r` y enlace directo (las revisiones existentes reciben su código la primera vez que el equipo abre Revisiones); eliminar revisiones (Admin directo, demás con solicitud); abonos a facturas (Admin); banner y mensajes de cumpleaños; sección Novedades (Admin y Editor); Editor y PROJECT 311 como responsables de copy/arte; clientes con usuario ven sus revisiones en su panel.
+- **Qué probar:** código en `/r` desde ventana privada, regenerar código, solicitar y aprobar eliminación, abono parcial y abono que completa, banner de cumpleaños, Novedades, y un cliente con usuario abriendo una revisión.
+- **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar. La migración solo agrega tablas y columnas; no hace falta deshacerla.
+- **Manuales:** Editor v3.7, ADMINISTRADOR v2.7 y PROJECT 311 v2.7.
+
 ## 10. Respaldos
 
 - Base de datos: cPanel, *Backup*, o un *Cron Job* con `mysqldump`. Descarga una copia fuera del hosting con frecuencia.

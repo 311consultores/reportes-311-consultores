@@ -127,7 +127,7 @@ export async function buildReviewPdf(reviewId: string): Promise<{ buffer: Buffer
               {sl.comments.map((c) => (
                 <View key={c.id} style={s.comment} wrap={false}>
                   <Text style={s.commentHead}>
-                    Ronda {c.round} · {c.target === "COPY" ? "Copy" : "Arte"}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""} · {c.author.name} · {c.sentAt ? fmtWhen(c.sentAt) : ""}
+                    Ronda {c.round} · {c.target === "COPY" ? "Copy" : "Arte"}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""} · {(c.author?.name ?? c.authorName ?? "Cliente")} · {c.sentAt ? fmtWhen(c.sentAt) : ""}
                   </Text>
                   <Text>{c.body}</Text>
                   {c.resolvedAt && <Text style={s.resolved}>Resuelto{c.resolvedNote ? `: ${c.resolvedNote}` : ""}</Text>}
