@@ -1,6 +1,6 @@
 import type { ReviewStatus, SlideStatus } from "@prisma/client";
 
-export type AssetData = { id: string; type: string; name: string };
+export type AssetData = { id: string; type: string; name: string; adTitle?: string | null; adCta?: string | null };
 
 export type CommentData = {
   id: string;
@@ -21,7 +21,8 @@ export type SlideData = {
   id: string;
   position: number;
   title: string | null;
-  kind: string | null; // BANNER | VIDEO | CARRUSEL | AD
+  kind: string | null; // BANNER | VIDEO | CARRUSEL (ÁLBUM) | AD
+  ad?: { title: string; description: string; cta: string; domain: string } | null; // solo AD
   channel: string; // canales separados por coma
   publishOn: string | null; // AAAA-MM-DD
   copy: string;

@@ -9,6 +9,7 @@ import { approveRemaining, approveSlide, deleteComment, saveComment, sendAdjustm
 import { BeforeAfter } from "@/components/before-after";
 import { GuidedTour, type TourStep } from "@/components/guided-tour";
 import { Modal } from "@/components/modal";
+import { AdPreview } from "@/components/ad-preview";
 import { PostPreview, FORMATS, NETWORK_LABEL, type Format, type Network } from "@/components/post-preview";
 import { HelpButton, WhatsappButton } from "@/components/review-guide";
 import { ReviewThumb } from "@/components/review-thumb";
@@ -29,7 +30,7 @@ const dayText = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString(
 const TOUR: TourStep[] = [
   { id: "progress", title: "Tu avance", text: "Cada barrita es una publicación: verde = aprobada, naranja = pediste cambios. Toca una para ir a ella." },
   { id: "preview", title: "Así se verá en tu red social", text: "Mira el texto y la imagen o el video juntos, tal como los verán tus clientes." },
-  { id: "format", title: "Cambia la red y el formato", text: "Elige Facebook o Instagram y el formato (cuadrado, vertical o historia) para ver cómo luce." },
+  { id: "format", title: "Cambia la red y el formato", text: "Elige Facebook o Instagram y el formato (cuadrado, vertical o historia) para ver cómo luce. En los anuncios (AD) eliges la ubicación: feed, historias o columna derecha." },
   { id: "decision", title: "Tú decides", text: "Si te gusta, apruébala. Si algo no te convence, pide un cambio. Tienes 10 segundos para deshacer una aprobación." },
   { id: "changes", title: "Tus cambios", text: "Aquí aparecen los cambios que pides y los que ya hicimos. Se guardan solos." },
   { id: "nav", title: "Pasa a la siguiente", text: "Usa «Siguiente» (o las flechas ← →). Cuando apruebas, pasamos solos a la publicación que falta." },
@@ -396,7 +397,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <section className="min-w-0 space-y-3">
-          <div data-tour="format" className="flex flex-wrap items-center gap-2">
+          <div data-tour="format" className={cn("flex flex-wrap items-center gap-2", slide.kind === "AD" && "hidden")}>
             {channels.length > 1 && (["FACEBOOK", "INSTAGRAM"] as const).map((n) => (
               <button key={n} type="button" onClick={() => setNetwork(n)} aria-pressed={network === n} className={cn("rounded-full border px-4 py-2 text-sm font-medium", network === n ? "border-transparent bg-foreground text-background" : "border-black/10 dark:border-white/15")}>{NETWORK_LABEL[n]}</button>
             ))}
@@ -408,7 +409,9 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
             </label>
           </div>
           <div data-tour="preview" className="space-y-2">
-            <PostPreview clientId={data.clientId} clientName={data.clientName} hasLogo={data.clientHasLogo} copy={slide.copy} assets={slide.assets} network={network} format={format} idx={imgIdx} onIdx={setImgIdx} videoRef={video} />
+            {slide.kind === "AD" ? (
+              <AdPreview key={slide.id} clientId={data.clientId} clientName={data.clientName} hasLogo={data.clientHasLogo} copy={slide.copy} assets={slide.assets} ad={slide.ad} channel={slide.channel} videoRef={video} />
+            ) : <PostPreview clientId={data.clientId} clientName={data.clientName} hasLogo={data.clientHasLogo} copy={slide.copy} assets={slide.assets} network={network} format={format} idx={imgIdx} onIdx={setImgIdx} videoRef={video} kind={slide.kind} />}
             {publishLine && <p className="text-center text-sm font-medium text-zinc-600 dark:text-zinc-300">📅 {publishLine}</p>}
           </div>
           {canCompare && (

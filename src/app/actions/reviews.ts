@@ -16,7 +16,7 @@ import { clientActor, reviewLink } from "@/lib/review-access";
 import { notifyUsers, taskManagerIds } from "@/lib/notifications";
 import { splitEmails, uniqueEmails, isEmail } from "@/lib/emails";
 import { fmtDate, isValidIsoDate } from "@/lib/finance";
-import { CHANNELS, fmtSec, isSlideKind, MAX_ASSETS, MAX_COMMENT, MAX_COPY, REVIEW_CREATORS, REVIEW_OWNER_ROLES, REVIEW_STAFF, reviewScope, reviewWhatsappMessage, slideName } from "@/lib/reviews";
+import { CHANNELS, fmtSec, isSlideKind, MAX_ASSETS, MAX_COMMENT, MAX_COPY, isAdCta, REVIEW_CREATORS, REVIEW_OWNER_ROLES, REVIEW_STAFF, reviewScope, reviewWhatsappMessage, slideName } from "@/lib/reviews";
 
 type Res = { error?: string; ok?: boolean };
 const isUuid = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f-]{36}$/i.test(s);
@@ -135,6 +135,25 @@ export async function saveSlide(slideId: string, input: { title: string; kind: s
   return { ok: true };
 }
 
+/** Autoguardado de los campos del anuncio (solo AD, en borrador): título, descripción, botón y dominio. */
+export async function saveSlideAd(slideId: string, input: { title: string; description: string; cta: string; domain: string }): Promise<Res> {
+  const { slide } = await draftSlide(slideId);
+  if (input.cta && !isAdCta(input.cta)) return { error: "Botón no válido" };
+  const domain = input.domain.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#\s]/)[0].slice(0, 191);
+  await prisma.reviewSlide.update({ where: { id: slide.id }, data: { adTitle: input.title.trim().slice(0, 191) || null, adDescription: input.description.trim().slice(0, 255) || null, adCta: input.cta || null, adDomain: domain || null } });
+  return { ok: true };
+}
+
+/** Título y botón de una tarjeta de carrusel de anuncios (en borrador). */
+export async function saveAssetAd(assetId: string, input: { title: string; cta: string }): Promise<Res> {
+  const asset = isUuid(assetId) ? await prisma.reviewAsset.findUnique({ where: { id: assetId } }) : null;
+  if (!asset) return { error: "Archivo no encontrado" };
+  await draftSlide(asset.slideId);
+  if (input.cta && !isAdCta(input.cta)) return { error: "Botón no válido" };
+  await prisma.reviewAsset.update({ where: { id: asset.id }, data: { adTitle: input.title.trim().slice(0, 120) || null, adCta: input.cta || null } });
+  return { ok: true };
+}
+
 export async function deleteSlide(slideId: string): Promise<Res> {
   const { slide } = await draftSlide(slideId);
   await prisma.reviewSlide.delete({ where: { id: slide.id } });
@@ -197,7 +216,7 @@ export async function publishReview(reviewId: string): Promise<Res & { dryRun?: 
   const incomplete = full.slides.filter((s) => !s.copy.trim() || s.assets.length === 0).map((s) => s.position);
   if (incomplete.length) return { error: `Estos slides necesitan copy y arte antes de publicar: ${incomplete.join(", ")}` };
   const noKind = full.slides.filter((s) => !s.kind).map((s) => s.position);
-  if (noKind.length) return { error: `Elige el tipo (BANNER, VIDEO, CARRUSEL o AD) en estos slides antes de publicar: ${noKind.join(", ")}` };
+  if (noKind.length) return { error: `Elige el tipo (BANNER, VIDEO, ÁLBUM o AD) en estos slides antes de publicar: ${noKind.join(", ")}` };
   if (!full.respondBy) return { error: "Indica la fecha límite de respuesta del cliente" };
 
   await prisma.review.update({ where: { id: reviewId }, data: { status: "PUBLICADA", publishedAt: new Date(), round: 1 } });
@@ -589,7 +608,7 @@ export async function sendToClient(reviewId: string): Promise<Res & { dryRun?: b
 }
 
 // ---------- Nuevo panel del Content Manager ----------
-type SlideRow = { id: string; position: number; title: string | null; kind: string | null; channel: string; publishOn: string | null; copy: string; assets: { id: string; type: string; name: string }[] };
+type SlideRow = { id: string; position: number; title: string | null; kind: string | null; channel: string; publishOn: string | null; copy: string; ad?: { title: string; description: string; cta: string; domain: string }; assets: { id: string; type: string; name: string }[] };
 
 /** Duplica un slide (copy, tipo, canales y título; sin arte ni fecha) y lo deja justo después del original. */
 export async function duplicateSlide(slideId: string): Promise<Res & { slide?: SlideRow }> {
@@ -597,12 +616,12 @@ export async function duplicateSlide(slideId: string): Promise<Res & { slide?: S
   try { loaded = await draftSlide(slideId); } catch (e) { return { error: (e as Error).message }; }
   const { slide } = loaded;
   const all = await prisma.reviewSlide.findMany({ where: { reviewId: slide.reviewId }, orderBy: { position: "asc" }, select: { id: true } });
-  const created = await prisma.reviewSlide.create({ data: { reviewId: slide.reviewId, position: all.length + 1, title: slide.title, kind: slide.kind, channel: slide.channel, copy: slide.copy } });
+  const created = await prisma.reviewSlide.create({ data: { reviewId: slide.reviewId, position: all.length + 1, title: slide.title, kind: slide.kind, channel: slide.channel, copy: slide.copy, adTitle: slide.adTitle, adDescription: slide.adDescription, adCta: slide.adCta, adDomain: slide.adDomain } });
   const order = all.map((s) => s.id);
   order.splice(order.indexOf(slide.id) + 1, 0, created.id);
   await prisma.$transaction(order.map((id, i) => prisma.reviewSlide.update({ where: { id }, data: { position: i + 1 } })));
   refresh(slide.reviewId);
-  return { ok: true, slide: { id: created.id, position: order.indexOf(created.id) + 1, title: created.title, kind: created.kind, channel: created.channel, publishOn: null, copy: created.copy, assets: [] } };
+  return { ok: true, slide: { id: created.id, position: order.indexOf(created.id) + 1, title: created.title, kind: created.kind, channel: created.channel, publishOn: null, copy: created.copy, ad: { title: created.adTitle ?? "", description: created.adDescription ?? "", cta: created.adCta ?? "", domain: created.adDomain ?? "" }, assets: [] } };
 }
 
 /** Copia una revisión completa como borrador nuevo: textos, tipos y canales; sin arte, sin fechas y sin avisos al cliente. */
@@ -614,7 +633,7 @@ export async function duplicateReview(reviewId: string): Promise<Res & { id?: st
     data: {
       clientId: review.clientId, projectId: review.projectId, title: `${review.title} (copia)`.slice(0, 191), copyUserId: review.copyUserId, artUserId: review.artUserId,
       notifyEmails: review.notifyEmails, createdById: user.id,
-      slides: { create: slides.map((s, i) => ({ position: i + 1, title: s.title, kind: s.kind, channel: s.channel, copy: s.copy })) },
+      slides: { create: slides.map((s, i) => ({ position: i + 1, title: s.title, kind: s.kind, channel: s.channel, copy: s.copy, adTitle: s.adTitle, adDescription: s.adDescription, adCta: s.adCta, adDomain: s.adDomain })) },
     },
   });
   revalidatePath("/revisiones");

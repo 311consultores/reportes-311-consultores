@@ -572,6 +572,15 @@ Pulsa **Save** y luego **Restart**. Abre https://reportes.311consultores.com e i
 - **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar. La migración solo agrega tablas y columnas; no hace falta deshacerla.
 - **Manuales:** Editor v3.7, ADMINISTRADOR v2.7 y PROJECT 311 v2.7.
 
+### Evolutivo 30 (15 dic 2026) — Vista previa de anuncios (AD) estilo Meta y tipo ÁLBUM
+- **Migración nueva:** `20261215120000_evolutivo30a.sql` (en `database/migraciones/`). Se corre en phpMyAdmin → pestaña SQL. Solo agrega columnas.
+  - Para saber si ya se aplicó: `SHOW COLUMNS FROM ReviewSlide LIKE 'adTitle';` — si sale una fila, ya está aplicada; no la repitas.
+- Subir `app.zip` (carpeta `app` adentro; se extrae en `reportes311/` para que quede `reportes311/app/server.js`), reiniciar en *Setup Node.js App* (LiteSpeed aplica el reinicio con `restart.txt` y puede tardar un minuto; el aviso es normal) y abrir `/api/health`.
+- **Qué incluye:** vista previa de anuncios (feed de Facebook, feed de Instagram, historias y reels, columna derecha) con título, descripción, botón y dominio (por tarjeta en carruseles); el tipo CARRUSEL se muestra como ÁLBUM (mosaico en Facebook, carrusel en Instagram); se quitó la «Subida rápida».
+- **Qué probar:** un AD con y sin datos del anuncio, un AD con varias imágenes, un ÁLBUM de 3, 5 y 7 imágenes, y la vista del cliente en `/r`.
+- **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar. Las columnas nuevas pueden quedarse; el código anterior las ignora.
+- **Manuales:** Editor v3.8, ADMINISTRADOR v2.8 y PROJECT 311 v2.8.
+
 ## 10. Respaldos
 
 - Base de datos: cPanel, *Backup*, o un *Cron Job* con `mysqldump`. Descarga una copia fuera del hosting con frecuencia.

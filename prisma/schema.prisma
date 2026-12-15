@@ -1033,7 +1033,11 @@ model ReviewSlide {
   review         Review              @relation(fields: [reviewId], references: [id], onDelete: Cascade)
   position       Int
   title          String?             @db.VarChar(191) // título opcional del slide
-  kind           String?             @db.VarChar(12) // tipo: BANNER | VIDEO | CARRUSEL | AD (etiqueta informativa)
+  kind           String?             @db.VarChar(12) // tipo: BANNER | VIDEO | CARRUSEL (se muestra como ÁLBUM) | AD (etiqueta informativa)
+  adTitle        String?             @db.VarChar(191) // solo AD: título del anuncio
+  adDescription  String?             @db.VarChar(255) // solo AD: descripción
+  adCta          String?             @db.VarChar(24) // solo AD: botón (LEARN_MORE, SHOP_NOW…)
+  adDomain       String?             @db.VarChar(191) // solo AD: dominio de destino
   channel        String              @default("FACEBOOK") @db.VarChar(40) // canales separados por coma: FACEBOOK, INSTAGRAM
   publishOn      DateTime?           @db.Date
   copy           String              @db.Text
@@ -1059,6 +1063,8 @@ model ReviewAsset {
   name      String      @db.VarChar(191)
   position  Int
   version   Int         @default(1)
+  adTitle   String?     @db.VarChar(120) // solo AD en carrusel: título de la tarjeta
+  adCta     String?     @db.VarChar(24) // solo AD en carrusel: botón de la tarjeta
   createdAt DateTime    @default(now())
 
   @@index([slideId])
