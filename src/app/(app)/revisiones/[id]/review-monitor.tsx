@@ -195,7 +195,7 @@ function SlideReview({ reviewId, client, slide: s, index, round, adjusting, focu
         </div>
       )}
 
-      <PostSimulator open={sim} onClose={() => setSim(false)} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={s.copy} assets={s.assets} channel={s.channel} />
+      <PostSimulator open={sim} onClose={() => setSim(false)} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={s.copy} assets={s.assets} channel={s.channel} kind={s.kind} ad={s.ad} />
 
       {earlier.length > 0 && (
         <details className="text-sm">

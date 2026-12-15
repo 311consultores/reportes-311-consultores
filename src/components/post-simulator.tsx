@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import { Bookmark, ChevronLeft, ChevronRight, Heart, MessageCircle, Send, Share2, ThumbsUp } from "lucide-react";
 import { Modal } from "@/components/modal";
-import { assetUrl, channelsOf } from "@/lib/reviews";
+import { assetUrl, channelsOf, type AdFields } from "@/lib/reviews";
+import { AdPreview, type AdAsset } from "@/components/ad-preview";
 import { cn } from "@/lib/utils";
 
 type Network = "FACEBOOK" | "INSTAGRAM";
 type Format = "SQUARE" | "PORTRAIT" | "STORY";
-export type SimAsset = { id: string; type: string };
+export type SimAsset = AdAsset;
 
 const FORMATS: { value: Format; label: string; ratio: string }[] = [
   { value: "SQUARE", label: "Cuadrado 1:1", ratio: "aspect-square" },
@@ -23,8 +24,8 @@ const handle = (name: string) => name.normalize("NFD").replace(/[̀-ͯ]/g, "").t
  * Simulación de cómo se verá una publicación en Facebook o Instagram (feed cuadrado, vertical o historia).
  * Es referencial: el aspecto final puede variar ligeramente según el dispositivo.
  */
-export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, copy, assets, channel, inline }: {
-  open: boolean; onClose: () => void; inline?: boolean; clientId: string; clientName: string; hasLogo: boolean; copy: string; assets: SimAsset[]; channel: string;
+export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, copy, assets, channel, inline, kind, ad }: {
+  kind?: string | null; ad?: Partial<AdFields> | null; open: boolean; onClose: () => void; inline?: boolean; clientId: string; clientName: string; hasLogo: boolean; copy: string; assets: SimAsset[]; channel: string;
 }) {
   const [network, setNetwork] = useState<Network>(channelsOf(channel)[0] === "INSTAGRAM" ? "INSTAGRAM" : "FACEBOOK");
   const [format, setFormat] = useState<Format>("SQUARE");
@@ -73,7 +74,14 @@ export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, co
 
   const short = copy.length > 125 && !more;
 
-  const body = (
+  const isAd = kind === "AD";
+  const adBody = (
+    <div className="space-y-4">
+      <AdPreview clientId={clientId} clientName={clientName} hasLogo={hasLogo} copy={copy} assets={assets} ad={ad} channel={channel} />
+      {!inline && <div className="flex justify-end"><button type="button" className="btn-outline" onClick={onClose}>Cerrar</button></div>}
+    </div>
+  );
+  const body = isAd ? adBody : (
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
           {(["FACEBOOK", "INSTAGRAM"] as const).map((n) => (
@@ -136,5 +144,5 @@ export function PostSimulator({ open, onClose, clientId, clientName, hasLogo, co
       </div>
   );
   if (inline) return body;
-  return <Modal open={open} onClose={onClose} wide title="Así se vería publicado" subtitle={clientName}>{body}</Modal>;
+  return <Modal open={open} onClose={onClose} wide title={isAd ? "Así se vería el anuncio" : "Así se vería publicado"} subtitle={clientName}>{body}</Modal>;
 }

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronUp, Copy as CopyIcon, GripVertical, Plus, Send, Trash2, Upload, X } from "lucide-react";
-import { addSlide, applyToAll, deleteAsset, deleteSlide, duplicateSlide, moveAsset, publishReview, reorderSlides, saveSlide, updateReviewMeta } from "@/app/actions/reviews";
+import { addSlide, saveSlideAd, saveAssetAd, applyToAll, deleteAsset, deleteSlide, duplicateSlide, moveAsset, publishReview, reorderSlides, saveSlide, updateReviewMeta } from "@/app/actions/reviews";
 import { DuplicateReviewButton } from "../duplicate-review-button";
 import { ConsultantPicker, type TeamOption } from "@/components/consultant-picker";
 import { CopyEditor } from "@/components/copy-editor";
@@ -15,7 +15,7 @@ import { EmailPills } from "@/components/email-pills";
 import { SearchSelect } from "@/components/search-select";
 import { splitEmails, uniqueEmails } from "@/lib/emails";
 import { ReviewThumb } from "@/components/review-thumb";
-import { ART_KIND_LABEL, artKind, CHANNELS, channelsOf, MAX_ASSETS, MAX_COPY, SLIDE_KINDS, slideName } from "@/lib/reviews";
+import { ART_KIND_LABEL, artKind, CHANNELS, channelsOf, MAX_ASSETS, AD_CTAS, EMPTY_AD, MAX_COPY, SLIDE_KINDS, slideName, type AdFields } from "@/lib/reviews";
 import { cn } from "@/lib/utils";
 import type { AssetData, ReviewData, SlideData } from "./types";
 
@@ -162,13 +162,12 @@ export function ReviewBuilder({ data, team, clients, cm = false }: { data: Revie
     });
   }
 
-  // ---- Nuevo panel: avance de cada publicación, lista «Listo para publicar», subida rápida y aplicar a todas ----
+  // ---- Nuevo panel: avance de cada publicación, lista «Listo para publicar» y aplicar a todas ----
   const [info, setInfo] = useState<Record<string, Info>>(() => Object.fromEntries(data.slides.map((s) => [s.id, { copy: !!s.copy.trim(), art: s.assets.length, kind: s.kind ?? "" }])));
   const setSlideInfo = (id: string, i: Info) => setInfo((m) => (m[id] && m[id].copy === i.copy && m[id].art === i.art && m[id].kind === i.kind ? m : { ...m, [id]: i }));
   const [over, setOver] = useState<Overrides>({ nonce: 0 });
   const [all, setAll] = useState<{ channels: string[]; publishOn: string; kind: string }>({ channels: [], publishOn: "", kind: "" });
   const [allMsg, setAllMsg] = useState<{ ok: boolean; text: string }>();
-  const [quick, setQuick] = useState<{ busy: boolean; text?: string; carousel: boolean }>({ busy: false, carousel: false });
   const goTo = (id: string) => { setOpenId(id); setTimeout(() => document.getElementById(`slide-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
   const missing = (f: (i: Info) => boolean) => slides.map((s, k) => (info[s.id] && f(info[s.id]) ? k + 1 : 0)).filter(Boolean);
   const checks = [
@@ -176,40 +175,13 @@ export function ReviewBuilder({ data, team, clients, cm = false }: { data: Revie
     ...[
       { list: missing((i) => !i.copy), text: "Todas tienen su texto (copy)" },
       { list: missing((i) => i.art === 0), text: "Todas tienen su arte (imagen o video)" },
-      { list: missing((i) => !i.kind), text: "Todas tienen su tipo (BANNER, VIDEO, CARRUSEL o AD)" },
+      { list: missing((i) => !i.kind), text: "Todas tienen su tipo (BANNER, VIDEO, ÁLBUM o AD)" },
     ].map((c) => ({ ok: c.list.length === 0, text: c.list.length ? `${c.text} — falta en: ${c.list.join(", ")}` : c.text, fix: c.list.length ? slides[c.list[0] - 1]?.id : undefined })),
     { ok: !!meta.respondBy, text: "Tiene la fecha límite de respuesta del cliente", fix: undefined },
     { ok: splitEmails(meta.notifyEmails).length > 0, text: "Tiene los correos a los que se avisa", fix: undefined },
     { ok: !!meta.copyUserId && !!meta.artUserId, text: "Tiene responsables de ajustes de copy y arte", fix: undefined },
   ];
   const ready = checks.every((c) => c.ok);
-
-  async function quickUpload(files: FileList | null) {
-    if (!files || files.length === 0) return;
-    const list = Array.from(files);
-    const one = quick.carousel && list.every((f) => mimeOf(f).startsWith("image/")) ? [list] : list.map((f) => [f]);
-    setQuick((q) => ({ ...q, busy: true, text: undefined }));
-    let made = 0;
-    for (const group of one) {
-      const s = await addSlide(data.id);
-      const assets: AssetData[] = [];
-      for (const f of group) {
-        setQuick((q) => ({ ...q, text: `Subiendo ${f.name}…` }));
-        try {
-          const res = await fetch(`/api/revisiones/${data.id}/slides/${s.id}/assets`, { method: "POST", headers: { "content-type": mimeOf(f), "x-file-name": encodeURIComponent(f.name) }, body: f });
-          const j = (await res.json().catch(() => ({}))) as { id?: string; type?: string; name?: string; error?: string };
-          if (!res.ok || !j.id) { setQuick((q) => ({ ...q, text: `${f.name}: ${j.error ?? "no se pudo subir"}` })); break; }
-          assets.push({ id: j.id, type: j.type!, name: j.name ?? f.name });
-        } catch { setQuick((q) => ({ ...q, text: "No se pudo subir. Revisa tu conexión." })); break; }
-      }
-      const kind = suggestKind(assets);
-      if (kind) await saveSlide(s.id, { title: "", kind, copy: "", channels: ["FACEBOOK"], publishOn: null });
-      const slide: SlideData = { ...s, kind: kind || null, assets, status: "PENDIENTE", approvedByName: null, approvedAt: null, reopenedReason: null, copyVersion: 1, prevCopy: null, artVersion: 1, prevAssets: [], pendingAssets: [], comments: [] };
-      setSlides((prev) => [...prev, slide]);
-      made++;
-    }
-    setQuick((q) => ({ ...q, busy: false, text: made ? `Listo: ${made} publicación(es) creada(s). Escribe el copy de cada una.` : q.text }));
-  }
 
   async function dup(id: string) {
     const r = await duplicateSlide(id);
@@ -321,20 +293,6 @@ export function ReviewBuilder({ data, team, clients, cm = false }: { data: Revie
         </section>
       )}
 
-      {cm && (
-        <section className="card space-y-3">
-          <h2 className="text-lg font-semibold tracking-tight">Subida rápida</h2>
-          <p className="meta">Arrastra o elige varias imágenes o videos de una vez: se crea una publicación por archivo y se sugiere su tipo (puedes cambiarlo).</p>
-          <label className={cn("flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-black/15 px-4 py-6 text-center text-sm text-zinc-500 hover:bg-black/[0.03] dark:border-white/20 dark:hover:bg-white/5", quick.busy && "pointer-events-none opacity-60")}
-            onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void quickUpload(e.dataTransfer.files); }}>
-            <Upload size={20} />{quick.busy ? "Subiendo…" : "Suelta aquí tus archivos o haz clic para elegirlos"}
-            <input type="file" className="hidden" multiple accept="image/jpeg,image/png,video/mp4,video/webm,video/quicktime" onChange={(e) => { void quickUpload(e.target.files); e.target.value = ""; }} />
-          </label>
-          <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#007AFF]" checked={quick.carousel} onChange={(e) => setQuick((q) => ({ ...q, carousel: e.target.checked }))} /> Si son solo imágenes, juntarlas en un solo carrusel</label>
-          {quick.text && <p className="text-sm text-zinc-500">{quick.text}</p>}
-        </section>
-      )}
-
       {cm && slides.length > 1 && (
         <section className="card space-y-3">
           <h2 className="text-lg font-semibold tracking-tight">Aplicar a todas las publicaciones</h2>
@@ -347,7 +305,7 @@ export function ReviewBuilder({ data, team, clients, cm = false }: { data: Revie
             <div><label className="label" htmlFor="all-date">Fecha de publicación</label><DateInput id="all-date" value={all.publishOn} onChange={(e) => setAll((a) => ({ ...a, publishOn: e.target.value }))} /></div>
             <div>
               <label className="label" htmlFor="all-kind">Tipo</label>
-              <select id="all-kind" className="input" value={all.kind} onChange={(e) => setAll((a) => ({ ...a, kind: e.target.value }))}><option value="">No cambiar</option>{SLIDE_KINDS.map((k) => <option key={k.value} value={k.value}>{k.value}</option>)}</select>
+              <select id="all-kind" className="input" value={all.kind} onChange={(e) => setAll((a) => ({ ...a, kind: e.target.value }))}><option value="">No cambiar</option>{SLIDE_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</select>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -404,6 +362,8 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
   const [channels, setChannels] = useState<string[]>(channelsOf(slide.channel).length ? channelsOf(slide.channel) : ["FACEBOOK"]);
   const [publishOn, setPublishOn] = useState(slide.publishOn ?? "");
   const [assets, setAssets] = useState<AssetData[]>(slide.assets);
+  const [ad, setAd] = useState<AdFields>({ ...EMPTY_AD, ...(slide.ad ?? {}) });
+  const adFirst = useRef(true);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [err, setErr] = useState<string>();
   const [progress, setProgress] = useState<string>();
@@ -436,6 +396,23 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
     }, 900);
     return () => clearTimeout(t);
   }, [copy, title, effKind, channels, publishOn, slide.id]);
+
+  // Campos del anuncio (solo AD): también se guardan solos
+  useEffect(() => {
+    if (adFirst.current) { adFirst.current = false; return; }
+    setState("saving");
+    const t = setTimeout(async () => {
+      const r = await saveSlideAd(slide.id, ad);
+      setState(r.error ? "error" : "saved");
+      setErr(r.error);
+    }, 900);
+    return () => clearTimeout(t);
+  }, [ad, slide.id]);
+  const patchCard = (id: string, p: Partial<AssetData>) => setAssets((list) => list.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  async function saveCard(a: AssetData, next: { title: string; cta: string }) {
+    const r = await saveAssetAd(a.id, next);
+    if (r.error) setErr(r.error);
+  }
 
   async function upload(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -517,7 +494,7 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
             <label className="label" htmlFor={`kind-${slide.id}`}>Tipo (obligatorio)</label>
             <select id={`kind-${slide.id}`} className="input" value={effKind} onChange={(e) => setKindSel(e.target.value)}>
               <option value="">Elige el tipo…</option>
-              {SLIDE_KINDS.map((k) => <option key={k.value} value={k.value}>{k.value}</option>)}
+              {SLIDE_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
             </select>
             {suggested && <p className="mt-1 text-xs text-zinc-500">Sugerido según el arte; cámbialo si no es el correcto.</p>}
           </div>
@@ -543,6 +520,47 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
             <DateInput id={`pub-${slide.id}`} value={publishOn} onChange={(e) => setPublishOn(e.target.value)} />
           </div>
         </div>
+        {effKind === "AD" && (
+          <div className="space-y-3 rounded-xl border border-[#007AFF]/25 bg-[#007AFF]/5 p-3">
+            <p className="text-sm font-semibold">Datos del anuncio <span className="font-normal text-zinc-500">(opcionales; si faltan, la vista previa usa textos de ejemplo)</span></p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor={`adt-${slide.id}`}>Título del anuncio</label>
+                <input id={`adt-${slide.id}`} className="input" maxLength={191} value={ad.title} onChange={(e) => setAd((a) => ({ ...a, title: e.target.value }))} placeholder="Aprovecha la oferta de temporada" />
+              </div>
+              <div>
+                <label className="label" htmlFor={`adc-${slide.id}`}>Botón</label>
+                <select id={`adc-${slide.id}`} className="input" value={ad.cta} onChange={(e) => setAd((a) => ({ ...a, cta: e.target.value }))}>
+                  <option value="">Sin elegir (se verá un ejemplo)</option>
+                  {AD_CTAS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="label" htmlFor={`add-${slide.id}`}>Descripción</label>
+                <input id={`add-${slide.id}`} className="input" maxLength={255} value={ad.description} onChange={(e) => setAd((a) => ({ ...a, description: e.target.value }))} placeholder="Envío gratis en compras mayores a $999" />
+              </div>
+              <div>
+                <label className="label" htmlFor={`ado-${slide.id}`}>Dominio de destino</label>
+                <input id={`ado-${slide.id}`} className="input" maxLength={191} value={ad.domain} onChange={(e) => setAd((a) => ({ ...a, domain: e.target.value }))} placeholder={`${client.name.toLowerCase().replace(/[^a-z0-9]+/g, "")}.com`} />
+              </div>
+            </div>
+            {assets.length > 1 && assets[0].type !== "VIDEO" && (
+              <div className="space-y-2">
+                <p className="label">Tarjetas del carrusel: título y botón de cada una</p>
+                {assets.map((a, i) => (
+                  <div key={a.id} className="grid items-center gap-2 sm:grid-cols-[2.5rem_1fr_11rem]">
+                    <ReviewThumb asset={a} index={i} className="h-10 w-10" />
+                    <input className="input" aria-label={`Título de la tarjeta ${i + 1}`} maxLength={120} value={a.adTitle ?? ""} placeholder={`Título de la tarjeta ${i + 1}`} onChange={(e) => patchCard(a.id, { adTitle: e.target.value })} onBlur={() => void saveCard(a, { title: a.adTitle ?? "", cta: a.adCta ?? "" })} />
+                    <select className="input" aria-label={`Botón de la tarjeta ${i + 1}`} value={a.adCta ?? ""} onChange={(e) => { patchCard(a.id, { adCta: e.target.value }); void saveCard(a, { title: a.adTitle ?? "", cta: e.target.value }); }}>
+                      <option value="">Botón…</option>
+                      {AD_CTAS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    </select>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <div>
           <p className="label">Arte · {ART_KIND_LABEL[kind]}</p>
           <div className="flex flex-wrap gap-3">
@@ -574,12 +592,12 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
         </div>
         {!cm && assets.length > 0 && <button type="button" className="btn-outline px-3.5 py-2 text-sm" onClick={() => setSim(true)}>Simular vista en redes</button>}
         {err && <p className="text-sm text-destructive">{err}</p>}
-        {!cm && <PostSimulator open={sim} onClose={() => setSim(false)} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={copy} assets={assets} channel={channels.join(",")} />}
+        {!cm && <PostSimulator open={sim} onClose={() => setSim(false)} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={copy} assets={assets} channel={channels.join(",")} kind={effKind} ad={ad} />}
       </div>
       {cm && open && (
         <aside className="mt-4 lg:sticky lg:top-4 lg:mt-0">
           <p className="label">Así se verá (vista previa en vivo)</p>
-          <PostSimulator inline open onClose={() => {}} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={copy} assets={assets} channel={channels.join(",")} />
+          <PostSimulator inline open onClose={() => {}} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={copy} assets={assets} channel={channels.join(",")} kind={effKind} ad={ad} />
         </aside>
       )}
       </div>

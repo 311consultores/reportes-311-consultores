@@ -3,7 +3,7 @@ import { Document, Page, Text, View, Image, StyleSheet, renderToBuffer } from "@
 import { prisma } from "@/lib/prisma";
 import { getObject } from "@/lib/storage";
 import { readLogo, readLogo311, type LogoImage } from "@/lib/branding";
-import { channelLabel, fmtSec, artKind, ART_KIND_LABEL, slideName } from "@/lib/reviews";
+import { channelLabel, ctaLabel, fmtSec, artKind, ART_KIND_LABEL, kindLabel, slideName } from "@/lib/reviews";
 
 const ACCENT = "#007AFF";
 const MAX_THUMBS = 4; // imágenes por slide que se incluyen en el PDF
@@ -74,7 +74,7 @@ export async function buildReviewPdf(reviewId: string): Promise<{ buffer: Buffer
     for (const a of current.filter((x) => x.type === "IMAGE").slice(0, MAX_THUMBS)) {
       try { images.push({ data: await getObject(a.key), format: a.key.endsWith(".png") ? "png" : "jpg" }); } catch { /* archivo no disponible: se omite */ }
     }
-    return { ...sl, current, images, kind: artKind(current) };
+    return { ...sl, current, images, kind: artKind(current), slideKind: sl.kind };
   }));
 
   const doc = (
@@ -105,13 +105,22 @@ export async function buildReviewPdf(reviewId: string): Promise<{ buffer: Buffer
             <View style={s.head}>
               <Text style={s.badge}>{sl.position}</Text>
               <View style={{ flex: 1 }}>
-                <Text style={s.headTitle}>{slideName(sl.position, sl.title)}{sl.kind ? ` · ${sl.kind}` : ""} · {channelLabel(sl.channel)}{sl.publishOn ? ` · Publicación ${fmtDay(sl.publishOn)}` : ""}</Text>
+                <Text style={s.headTitle}>{slideName(sl.position, sl.title)}{sl.slideKind ? ` · ${kindLabel(sl.slideKind)}` : ""} · {channelLabel(sl.channel)}{sl.publishOn ? ` · Publicación ${fmtDay(sl.publishOn)}` : ""}</Text>
                 <Text style={s.headSub}>{ART_KIND_LABEL[sl.kind]} · copy v{sl.copyVersion} · arte v{sl.artVersion}{sl.approvedByName ? ` · aprobado por ${sl.approvedByName}` : ""}</Text>
               </View>
             </View>
             <View style={s.body}>
               <Text style={s.label}>Copy</Text>
               <Text style={s.copy}>{sl.copy}</Text>
+              {sl.slideKind === "AD" && (
+                <>
+                  <Text style={s.label}>Datos del anuncio</Text>
+                  <Text style={s.copy}>
+                    Título: {sl.adTitle || "—"}{"\n"}Descripción: {sl.adDescription || "—"}{"\n"}Botón: {ctaLabel(sl.adCta) ?? "—"}{"\n"}Dominio: {sl.adDomain || "—"}
+                    {sl.current.length > 1 ? sl.current.map((a, i) => `${i === 0 ? "\n" : ""}\nTarjeta ${i + 1}: ${a.adTitle || "—"} · ${ctaLabel(a.adCta) ?? "—"}`).join("") : ""}
+                  </Text>
+                </>
+              )}
               <Text style={s.label}>Arte</Text>
               {sl.images.length > 0 && (
                 <View style={s.thumbs}>

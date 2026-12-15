@@ -26,10 +26,10 @@ export async function loadReviewData(where: Prisma.ReviewWhereInput, viewer: "ST
     respondBy: r.respondBy ? isoDate(r.respondBy) : null, clientId: r.client.id, projectId: r.projectId, clientName: r.client.companyName, clientHasLogo: !!r.client.logoUrl, projectName: r.project.projectName,
     approvedByName: r.approvedByName, approvedAt: r.approvedAt?.toISOString() ?? null, copyUserId: r.copyUserId, artUserId: r.artUserId, notifyEmails: r.notifyEmails,
     slides: r.slides.map((s) => ({
-      id: s.id, position: s.position, title: s.title, kind: s.kind, channel: s.channel, publishOn: s.publishOn ? isoDate(s.publishOn) : null, copy: s.copy, status: s.status,
+      id: s.id, position: s.position, title: s.title, kind: s.kind, ad: { title: s.adTitle ?? "", description: s.adDescription ?? "", cta: s.adCta ?? "", domain: s.adDomain ?? "" }, channel: s.channel, publishOn: s.publishOn ? isoDate(s.publishOn) : null, copy: s.copy, status: s.status,
       approvedByName: s.approvedByName, approvedAt: s.approvedAt?.toISOString() ?? null, reopenedReason: s.reopenedReason,
       copyVersion: s.copyVersion, prevCopy: s.copyVersions[0]?.text ?? null, artVersion: s.artVersion,
-      assets: s.assets.filter((a) => a.version === s.artVersion).map((a) => ({ id: a.id, type: a.type, name: a.name })),
+      assets: s.assets.filter((a) => a.version === s.artVersion).map((a) => ({ id: a.id, type: a.type, name: a.name, adTitle: a.adTitle, adCta: a.adCta })),
       prevAssets: s.assets.filter((a) => a.version === s.artVersion - 1).map((a) => ({ id: a.id, type: a.type, name: a.name })),
       pendingAssets: viewer === "CLIENT" ? [] : s.assets.filter((a) => a.version > s.artVersion).map((a) => ({ id: a.id, type: a.type, name: a.name })),
       // El equipo solo ve comentarios ya enviados; el cliente ve los enviados y sus borradores (los de cualquiera que use el mismo código)

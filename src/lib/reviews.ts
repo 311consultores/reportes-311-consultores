@@ -32,13 +32,30 @@ export const CHANNELS = [
 export const channelsOf = (v: string): string[] => v.split(",").map((x) => x.trim()).filter((x) => CHANNELS.some((c) => c.value === x));
 export const channelLabel = (v: string) => channelsOf(v).map((c) => CHANNELS.find((x) => x.value === c)!.label).join(" + ") || v;
 
-/** Tipo de publicación de un slide (etiqueta informativa; no se valida contra el arte). Colores: BANNER verde, VIDEO morado, CARRUSEL naranja y AD azul. */
+/** Tipo de publicación de un slide (etiqueta informativa; no se valida contra el arte). Colores: BANNER verde, VIDEO morado, CARRUSEL (ÁLBUM) naranja y AD azul. */
 export const SLIDE_KINDS = [
-  { value: "BANNER", style: "bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]" },
-  { value: "VIDEO", style: "bg-[#AF52DE]/15 text-[#8944AB] dark:text-[#BF5AF2]" },
-  { value: "CARRUSEL", style: "bg-[#FF9500]/15 text-[#C93400] dark:text-[#FF9F0A]" },
-  { value: "AD", style: "bg-[#007AFF]/15 text-[#0062CC] dark:text-[#4DA3FF]" },
+  { value: "BANNER", label: "BANNER", style: "bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]" },
+  { value: "VIDEO", label: "VIDEO", style: "bg-[#AF52DE]/15 text-[#8944AB] dark:text-[#BF5AF2]" },
+  { value: "CARRUSEL", label: "ÁLBUM", style: "bg-[#FF9500]/15 text-[#C93400] dark:text-[#FF9F0A]" },
+  { value: "AD", label: "AD", style: "bg-[#007AFF]/15 text-[#0062CC] dark:text-[#4DA3FF]" },
 ] as const;
+/** Botones de llamada a la acción de un anuncio (los de Meta más usados). */
+export const AD_CTAS = [
+  { value: "LEARN_MORE", label: "Más información" },
+  { value: "SHOP_NOW", label: "Comprar ahora" },
+  { value: "SEND_MESSAGE", label: "Enviar mensaje" },
+  { value: "SIGN_UP", label: "Registrarse" },
+  { value: "BOOK_NOW", label: "Reservar" },
+  { value: "DOWNLOAD", label: "Descargar" },
+  { value: "CONTACT_US", label: "Contactar" },
+] as const;
+export const ctaLabel = (v: string | null | undefined) => AD_CTAS.find((c) => c.value === v)?.label ?? null;
+export const isAdCta = (v: unknown): v is (typeof AD_CTAS)[number]["value"] => AD_CTAS.some((c) => c.value === v);
+export const kindLabel = (v: string | null | undefined) => SLIDE_KINDS.find((k) => k.value === v)?.label ?? v ?? "";
+/** Campos propios de un anuncio (todos opcionales). */
+export type AdFields = { title: string; description: string; cta: string; domain: string };
+export const EMPTY_AD: AdFields = { title: "", description: "", cta: "", domain: "" };
+
 export const isSlideKind = (v: unknown): v is (typeof SLIDE_KINDS)[number]["value"] => SLIDE_KINDS.some((k) => k.value === v);
 
 /** Texto para nombrar un slide: «Slide 3» o «Slide 3 · Título». */
