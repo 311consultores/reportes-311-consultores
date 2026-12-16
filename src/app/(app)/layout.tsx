@@ -93,6 +93,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             { href: "/eliminaciones", label: "Log", icon: "log", badge: pendingDeletions + pendingEdits },
             { href: "/usuarios", label: "Usuarios", icon: "usuarios" },
             { href: "/aplicacion", label: "App y avisos", icon: "app" },
+            { href: "/almacenamiento", label: "Almacenamiento", icon: "almacenamiento" },
           ],
         },
       ]

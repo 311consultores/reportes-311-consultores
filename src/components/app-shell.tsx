@@ -4,12 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Building2, ChevronDown, FileSignature, HandCoins, Presentation, FileText, Gamepad2, Gauge, KanbanSquare, Megaphone, Menu, Smartphone, StickyNote, Receipt, ScrollText, Settings, Sparkles, Users, UserPlus, Wallet, X,
+  Building2, ChevronDown, FileSignature, HandCoins, Presentation, FileText, Gamepad2, Gauge, HardDrive, KanbanSquare, Megaphone, Menu, Smartphone, StickyNote, Receipt, ScrollText, Settings, Sparkles, Users, UserPlus, Wallet, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ScrollToTop } from "@/components/scroll-to-top";
 
-const ICONS = { baul: StickyNote, app: Smartphone, tareas: KanbanSquare, reportes: FileText, clientes: Building2, registros: UserPlus, facturas: Receipt, finanzas: Wallet, desempeno: Gauge, retas: Gamepad2, meta: Megaphone, documentos: FileSignature, revisiones: Presentation, reembolsos: HandCoins, general: Settings, log: ScrollText, usuarios: Users, novedades: Sparkles };
+const ICONS = { baul: StickyNote, app: Smartphone, tareas: KanbanSquare, reportes: FileText, clientes: Building2, registros: UserPlus, facturas: Receipt, finanzas: Wallet, desempeno: Gauge, retas: Gamepad2, meta: Megaphone, documentos: FileSignature, revisiones: Presentation, reembolsos: HandCoins, general: Settings, log: ScrollText, usuarios: Users, novedades: Sparkles, almacenamiento: HardDrive };
 export type IconName = keyof typeof ICONS;
 
 export type NavItem = { href: string; label: string; icon: IconName; badge?: number; dot?: boolean };

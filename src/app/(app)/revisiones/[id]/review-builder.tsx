@@ -8,6 +8,7 @@ import { DuplicateReviewButton } from "../duplicate-review-button";
 import { ConsultantPicker, type TeamOption } from "@/components/consultant-picker";
 import { CopyEditor } from "@/components/copy-editor";
 import { DateInput } from "@/components/date-input";
+import { prepareUpload } from "@/lib/prepare-upload";
 import { SlideKindPill } from "@/components/slide-kind-pill";
 import { PostSimulator } from "@/components/post-simulator";
 import { useDialogs } from "@/components/dialogs";
@@ -418,8 +419,12 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
   async function upload(files: FileList | null, format = "SQUARE") {
     if (!files || files.length === 0) return;
     setErr(undefined);
-    for (const f of Array.from(files)) {
-      setProgress(`Subiendo ${f.name}…`);
+    let lastNote: string | undefined;
+    for (const raw of Array.from(files)) {
+      setProgress(`Preparando ${raw.name}…`);
+      const { file: f, note } = await prepareUpload(raw);
+      if (note) lastNote = note;
+      setProgress(`Subiendo ${f.name}…${note ? ` (${note})` : ""}`);
       try {
         const res = await fetch(`/api/revisiones/${reviewId}/slides/${slide.id}/assets`, { method: "POST", headers: { "content-type": mimeOf(f), "x-file-name": encodeURIComponent(f.name), "x-art-format": format }, body: f });
         const j = (await res.json().catch(() => ({}))) as { id?: string; type?: string; name?: string; error?: string };
@@ -431,7 +436,7 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
         break;
       }
     }
-    setProgress(undefined);
+    setProgress(lastNote);
   }
 
   async function remove(a: AssetData) {
