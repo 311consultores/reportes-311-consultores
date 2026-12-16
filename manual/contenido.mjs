@@ -905,3 +905,6 @@ aplicarE28(secciones, "editor");
 
 import { aplicarE30 } from "./contenido-e30.mjs";
 aplicarE30(secciones, "editor");
+
+import { aplicarE31 } from "./contenido-e31.mjs";
+aplicarE31(secciones);

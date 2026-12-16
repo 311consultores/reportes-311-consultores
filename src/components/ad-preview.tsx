@@ -5,7 +5,7 @@ import { Bookmark, ChevronLeft, ChevronRight, Heart, Globe, MessageCircle, MoreH
 import { assetUrl, channelsOf, ctaLabel, type AdFields } from "@/lib/reviews";
 import { cn } from "@/lib/utils";
 
-export type AdAsset = { id: string; type: string; adTitle?: string | null; adCta?: string | null };
+export type AdAsset = { id: string; type: string; adTitle?: string | null; adCta?: string | null; format?: string };
 type Placement = "FB_FEED" | "IG_FEED" | "STORY" | "RIGHT";
 
 const PLACEMENTS: { value: Placement; label: string }[] = [
@@ -26,8 +26,8 @@ const Sample = ({ children }: { children: React.ReactNode }) => <span className=
  * historias y reels, y columna derecha. Si faltan título, botón o dominio se muestran textos de ejemplo (en cursiva).
  * Es referencial: el aspecto final depende de Meta y del dispositivo.
  */
-export function AdPreview({ clientId, clientName, hasLogo, copy, assets, ad, channel, videoRef }: {
-  clientId: string; clientName: string; hasLogo: boolean; copy: string; assets: AdAsset[]; ad?: Partial<AdFields> | null; channel: string; videoRef?: Ref<HTMLVideoElement>;
+export function AdPreview({ clientId, clientName, hasLogo, copy, assets, altAssets, ad, channel, videoRef }: {
+  altAssets?: AdAsset[]; clientId: string; clientName: string; hasLogo: boolean; copy: string; assets: AdAsset[]; ad?: Partial<AdFields> | null; channel: string; videoRef?: Ref<HTMLVideoElement>;
 }) {
   const [placement, setPlacement] = useState<Placement>(channelsOf(channel)[0] === "INSTAGRAM" ? "IG_FEED" : "FB_FEED");
   const [more, setMore] = useState(false);
@@ -41,6 +41,8 @@ export function AdPreview({ clientId, clientName, hasLogo, copy, assets, ad, cha
   const text = !long || more ? copy : `${copy.slice(0, 125).trimEnd()}… `;
   const domain = (ad?.domain || "").trim();
   const shownDomain = (domain || slug(clientName)).toUpperCase();
+  const story = altAssets?.find((a) => a.format === "STORY");
+  const land = altAssets?.find((a) => a.format === "LANDSCAPE");
   const cur = assets[Math.min(idx, Math.max(assets.length - 1, 0))];
   // Título y botón: los de la tarjeta en un carrusel; los del anuncio en lo demás
   const titleOf = (a?: AdAsset) => (carousel ? a?.adTitle?.trim() : ad?.title?.trim()) || "";
@@ -58,9 +60,9 @@ export function AdPreview({ clientId, clientName, hasLogo, copy, assets, ad, cha
       <span style={{ width: size, height: size }} className="flex shrink-0 items-center justify-center rounded-full bg-[#007AFF] text-xs font-bold text-white">{initials}</span>
     );
 
-  const mediaOf = (a: AdAsset | undefined, ratio: string, video: boolean) => (
+  const mediaOf = (a: AdAsset | undefined, ratio: string, video: boolean, missing = "Sin arte") => (
     <div className={cn("relative w-full overflow-hidden bg-black/5", ratio)}>
-      {!a ? <div className="flex h-full items-center justify-center text-sm text-zinc-500">Sin arte</div>
+      {!a ? <div className="flex h-full items-center justify-center px-3 text-center text-sm font-medium text-zinc-500">{missing}</div>
         : video ? <video ref={videoRef} key={a.id} src={assetUrl(a.id)} controls playsInline className="h-full w-full object-cover" />
         // eslint-disable-next-line @next/next/no-img-element -- archivo protegido de la propia app
         : <img src={assetUrl(a.id)} alt="Arte del anuncio" className="h-full w-full object-cover" />}
@@ -104,7 +106,7 @@ export function AdPreview({ clientId, clientName, hasLogo, copy, assets, ad, cha
         </div>
         {textBlock("px-3 pb-2.5")}
         <div className="relative">
-          {mediaOf(cur, "aspect-square", isVideo)}
+          {mediaOf(cur, "aspect-square", isVideo, "Falta el arte 1:1")}
           {carousel && arrows}
         </div>
         {fbCta(cur)}
@@ -123,7 +125,7 @@ export function AdPreview({ clientId, clientName, hasLogo, copy, assets, ad, cha
           <MoreHorizontal size={20} className="ml-auto" />
         </div>
         <div className="relative">
-          {mediaOf(cur, "aspect-[4/5]", isVideo)}
+          {mediaOf(cur, "aspect-square", isVideo, "Falta el arte 1:1")}
           {carousel && arrows}
         </div>
         <div className="flex items-center justify-between bg-[#0095f6] px-3 py-2.5 text-[14px] font-semibold text-white">
@@ -136,7 +138,7 @@ export function AdPreview({ clientId, clientName, hasLogo, copy, assets, ad, cha
   } else if (placement === "STORY") {
     card = (
       <div className="relative w-full max-w-[280px] overflow-hidden rounded-3xl bg-black">
-        {mediaOf(cur, "aspect-[9/16]", isVideo)}
+        {mediaOf(story, "aspect-[9/16]", story?.type === "VIDEO", "Falta el arte 9:16")}
         <div className="pointer-events-none absolute inset-x-0 top-0 space-y-2 bg-gradient-to-b from-black/60 to-transparent p-3">
           <div className="flex gap-1"><i className="h-0.5 flex-1 rounded bg-white" /><i className="h-0.5 flex-1 rounded bg-white/40" /></div>
           <div className="flex items-center gap-2 text-white">{avatar(28)}<span className="min-w-0 flex-1 truncate text-sm font-semibold">{user}</span><Volume2 size={15} /><MoreHorizontal size={18} /></div>
@@ -144,16 +146,16 @@ export function AdPreview({ clientId, clientName, hasLogo, copy, assets, ad, cha
         </div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-1 bg-gradient-to-t from-black/70 to-transparent px-4 pb-4 pt-12 text-white">
           <ChevronRight size={18} className="-rotate-90" />
-          <span className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-black">{ctaOf(cur) || <Sample>Más información</Sample>}</span>
+          <span className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-black">{ctaLabel(ad?.cta) || <Sample>Más información</Sample>}</span>
         </div>
       </div>
     );
   } else {
     card = (
       <div className="w-full max-w-[300px] overflow-hidden rounded-lg border border-[#dadde1] bg-white text-[13px]">
-        {mediaOf(cur, "aspect-[1.91/1]", isVideo)}
+        {mediaOf(land, "aspect-[1200/628]", land?.type === "VIDEO", "Falta el arte 1200 × 628")}
         <div className="space-y-0.5 px-3 py-2.5">
-          <p className="line-clamp-2 text-[14px] font-semibold leading-tight">{titleOf(cur) || <Sample>Título del anuncio</Sample>}</p>
+          <p className="line-clamp-2 text-[14px] font-semibold leading-tight">{ad?.title?.trim() || <Sample>Título del anuncio</Sample>}</p>
           <p className="truncate text-xs text-[#65676b]">{shownDomain.toLowerCase()}{!domain && <Sample> (ejemplo)</Sample>}</p>
           {desc && <p className="line-clamp-2 text-xs text-[#65676b]">{desc}</p>}
         </div>
@@ -170,7 +172,7 @@ export function AdPreview({ clientId, clientName, hasLogo, copy, assets, ad, cha
       </div>
       <div className="flex justify-center rounded-2xl bg-[#f0f2f5] p-3 text-[#050505] sm:p-4 dark:bg-[#18191a]">{card}</div>
       <p className="text-xs text-zinc-500">
-        {placement === "STORY" ? "En historias y reels el texto principal no se muestra: debe ir dentro del arte. " : placement === "RIGHT" ? "La columna derecha solo muestra el arte, el título y el dominio. " : ""}
+        {placement === "STORY" ? "En historias y reels el texto principal no se muestra: debe ir dentro del arte. " : placement === "RIGHT" ? "La columna derecha usa el arte 1200 × 628 y muestra solo el título y el dominio. " : ""}
         Simulación referencial: el aspecto final depende de Meta y del dispositivo.
       </p>
     </div>

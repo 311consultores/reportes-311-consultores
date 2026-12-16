@@ -581,6 +581,15 @@ Pulsa **Save** y luego **Restart**. Abre https://reportes.311consultores.com e i
 - **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar. Las columnas nuevas pueden quedarse; el código anterior las ignora.
 - **Manuales:** Editor v3.8, ADMINISTRADOR v2.8 y PROJECT 311 v2.8.
 
+### Evolutivo 31 (16 dic 2026) — Medidas del arte de los anuncios (1:1, 9:16 y 1200×628)
+- **Migración nueva:** `20261216120000_evolutivo31a.sql` (en `database/migraciones/`). Se corre en phpMyAdmin → pestaña SQL. Solo agrega dos columnas; el arte que ya existe queda como 1:1.
+  - Para saber si ya se aplicó: `SHOW COLUMNS FROM ReviewAsset LIKE 'format';` — si sale una fila, ya está aplicada; no la repitas.
+- Subir `app.zip` (carpeta `app` adentro; se extrae en `reportes311/` para que quede `reportes311/app/server.js`), reiniciar en *Setup Node.js App* (LiteSpeed puede tardar un minuto) y abrir `/api/health`.
+- **Qué incluye:** un AD acepta arte en 1:1, 9:16 y 1200×628 (imagen o video; las dos últimas son opcionales); las imágenes se validan por proporción (±2 %); la vista previa usa la medida de cada ubicación y avisa cuando falta; el cliente indica sobre cuál medida pide un cambio; el monitor sube arte nuevo por medida; el PDF muestra las tres medidas.
+- **Qué probar:** un AD con las tres medidas, una imagen con medida equivocada (debe rechazarse), una medida faltante, un cambio pedido por el cliente en `/r` indicando la medida, arte nuevo de una sola medida en el monitor y el PDF.
+- **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar. Las columnas nuevas pueden quedarse; el código anterior las ignora.
+- **Manuales:** Editor v3.9, ADMINISTRADOR v2.9 y PROJECT 311 v2.9.
+
 ## 10. Respaldos
 
 - Base de datos: cPanel, *Backup*, o un *Cron Job* con `mysqldump`. Descarga una copia fuera del hosting con frecuencia.

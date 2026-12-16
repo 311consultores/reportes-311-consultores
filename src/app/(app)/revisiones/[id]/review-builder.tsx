@@ -15,7 +15,7 @@ import { EmailPills } from "@/components/email-pills";
 import { SearchSelect } from "@/components/search-select";
 import { splitEmails, uniqueEmails } from "@/lib/emails";
 import { ReviewThumb } from "@/components/review-thumb";
-import { ART_KIND_LABEL, artKind, CHANNELS, channelsOf, MAX_ASSETS, AD_CTAS, EMPTY_AD, MAX_COPY, SLIDE_KINDS, slideName, type AdFields } from "@/lib/reviews";
+import { ART_KIND_LABEL, artKind, CHANNELS, channelsOf, MAX_ASSETS, AD_CTAS, AD_FORMATS, EMPTY_AD, MAX_COPY, SLIDE_KINDS, slideName, type AdFields } from "@/lib/reviews";
 import { cn } from "@/lib/utils";
 import type { AssetData, ReviewData, SlideData } from "./types";
 
@@ -362,6 +362,7 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
   const [channels, setChannels] = useState<string[]>(channelsOf(slide.channel).length ? channelsOf(slide.channel) : ["FACEBOOK"]);
   const [publishOn, setPublishOn] = useState(slide.publishOn ?? "");
   const [assets, setAssets] = useState<AssetData[]>(slide.assets);
+  const [alt, setAlt] = useState<AssetData[]>(slide.altAssets ?? []);
   const [ad, setAd] = useState<AdFields>({ ...EMPTY_AD, ...(slide.ad ?? {}) });
   const adFirst = useRef(true);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -414,16 +415,17 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
     if (r.error) setErr(r.error);
   }
 
-  async function upload(files: FileList | null) {
+  async function upload(files: FileList | null, format = "SQUARE") {
     if (!files || files.length === 0) return;
     setErr(undefined);
     for (const f of Array.from(files)) {
       setProgress(`Subiendo ${f.name}…`);
       try {
-        const res = await fetch(`/api/revisiones/${reviewId}/slides/${slide.id}/assets`, { method: "POST", headers: { "content-type": mimeOf(f), "x-file-name": encodeURIComponent(f.name) }, body: f });
+        const res = await fetch(`/api/revisiones/${reviewId}/slides/${slide.id}/assets`, { method: "POST", headers: { "content-type": mimeOf(f), "x-file-name": encodeURIComponent(f.name), "x-art-format": format }, body: f });
         const j = (await res.json().catch(() => ({}))) as { id?: string; type?: string; name?: string; error?: string };
         if (!res.ok || !j.id) { setErr(j.error ?? "No se pudo subir el archivo"); break; }
-        setAssets((a) => [...a, { id: j.id!, type: j.type!, name: j.name ?? f.name }]);
+        const made = { id: j.id!, type: j.type!, name: j.name ?? f.name, format };
+        if (format === "SQUARE") setAssets((a) => [...a, made]); else setAlt((a) => [...a, made]);
       } catch {
         setErr("No se pudo subir el archivo. Revisa tu conexión.");
         break;
@@ -436,6 +438,11 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
     const r = await deleteAsset(a.id);
     if (r.error) return setErr(r.error);
     setAssets((list) => list.filter((x) => x.id !== a.id));
+  }
+  async function removeAlt(a: AssetData) {
+    const r = await deleteAsset(a.id);
+    if (r.error) return setErr(r.error);
+    setAlt((list) => list.filter((x) => x.id !== a.id));
   }
   async function move(a: AssetData, dir: -1 | 1) {
     const r = await moveAsset(a.id, dir);
@@ -562,7 +569,7 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
           </div>
         )}
         <div>
-          <p className="label">Arte · {ART_KIND_LABEL[kind]}</p>
+          <p className="label">Arte{effKind === "AD" ? " 1:1 (1080 × 1080) · feed de Facebook e Instagram" : ""} · {ART_KIND_LABEL[kind]}</p>
           <div className="flex flex-wrap gap-3">
             {assets.map((a, i) => (
               <div key={a.id} className="w-28 space-y-1">
@@ -590,14 +597,41 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
           <p className="mt-2 text-xs text-zinc-500">Imágenes JPG o PNG (hasta 8 MB cada una; varias forman un carrusel de hasta {MAX_ASSETS}) o un video MP4, WEBM o MOV (hasta 100 MB).</p>
           {progress && <p className="mt-1 text-sm text-zinc-500">{progress}</p>}
         </div>
+        {effKind === "AD" && (
+          <div className="space-y-2 rounded-xl border border-[#007AFF]/25 bg-[#007AFF]/5 p-3">
+            <p className="text-sm font-semibold">Otras medidas del anuncio <span className="font-normal text-zinc-500">(imagen o video; opcionales)</span></p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {AD_FORMATS.filter((f) => f.value !== "SQUARE").map((f) => {
+                const a = alt.find((x) => x.format === f.value);
+                return (
+                  <div key={f.value} className="space-y-1">
+                    <p className="text-xs font-medium">{f.label} <span className="font-normal text-zinc-500">({f.size}) · {f.where}</span></p>
+                    {a ? (
+                      <div className="relative inline-block">
+                        <ReviewThumb asset={a} index={0} className={f.value === "STORY" ? "h-32 w-[4.5rem]" : "h-20 w-40"} />
+                        <button type="button" aria-label={`Quitar ${a.name}`} onClick={() => removeAlt(a)} className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white"><X size={12} /></button>
+                      </div>
+                    ) : (
+                      <label className="flex h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-black/15 text-center text-xs text-zinc-500 hover:bg-black/[0.03] dark:border-white/20 dark:hover:bg-white/5">
+                        <Upload size={16} />Subir arte {f.label}
+                        <input type="file" className="hidden" accept="image/jpeg,image/png,video/mp4,video/webm,video/quicktime" onChange={(e) => { void upload(e.target.files, f.value); e.target.value = ""; }} />
+                      </label>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-xs text-zinc-500">Las imágenes deben tener la proporción de su medida (se acepta un margen del 2 %). En los videos revisa tú la medida. Si falta una medida, la vista previa de esa ubicación avisa que falta el arte.</p>
+          </div>
+        )}
         {!cm && assets.length > 0 && <button type="button" className="btn-outline px-3.5 py-2 text-sm" onClick={() => setSim(true)}>Simular vista en redes</button>}
         {err && <p className="text-sm text-destructive">{err}</p>}
-        {!cm && <PostSimulator open={sim} onClose={() => setSim(false)} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={copy} assets={assets} channel={channels.join(",")} kind={effKind} ad={ad} />}
+        {!cm && <PostSimulator open={sim} onClose={() => setSim(false)} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={copy} assets={assets} altAssets={alt} channel={channels.join(",")} kind={effKind} ad={ad} />}
       </div>
       {cm && open && (
         <aside className="mt-4 lg:sticky lg:top-4 lg:mt-0">
           <p className="label">Así se verá (vista previa en vivo)</p>
-          <PostSimulator inline open onClose={() => {}} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={copy} assets={assets} channel={channels.join(",")} kind={effKind} ad={ad} />
+          <PostSimulator inline open onClose={() => {}} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={copy} assets={assets} altAssets={alt} channel={channels.join(",")} kind={effKind} ad={ad} />
         </aside>
       )}
       </div>

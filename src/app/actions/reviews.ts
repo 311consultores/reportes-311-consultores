@@ -16,7 +16,7 @@ import { clientActor, reviewLink } from "@/lib/review-access";
 import { notifyUsers, taskManagerIds } from "@/lib/notifications";
 import { splitEmails, uniqueEmails, isEmail } from "@/lib/emails";
 import { fmtDate, isValidIsoDate } from "@/lib/finance";
-import { CHANNELS, fmtSec, isSlideKind, MAX_ASSETS, MAX_COMMENT, MAX_COPY, isAdCta, REVIEW_CREATORS, REVIEW_OWNER_ROLES, REVIEW_STAFF, reviewScope, reviewWhatsappMessage, slideName } from "@/lib/reviews";
+import { CHANNELS, fmtSec, isSlideKind, MAX_ASSETS, MAX_COMMENT, MAX_COPY, isAdCta, isAdFormat, formatLabel, REVIEW_CREATORS, REVIEW_OWNER_ROLES, REVIEW_STAFF, reviewScope, reviewWhatsappMessage, slideName } from "@/lib/reviews";
 
 type Res = { error?: string; ok?: boolean };
 const isUuid = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f-]{36}$/i.test(s);
@@ -282,7 +282,7 @@ export async function startReview(reviewId: string): Promise<Res> {
   return { ok: true };
 }
 
-type CommentInput = { id?: string; slideId: string; target: "COPY" | "ART"; body: string; imageNo?: number | null; videoSec?: number | null };
+type CommentInput = { id?: string; slideId: string; target: "COPY" | "ART"; body: string; imageNo?: number | null; videoSec?: number | null; artFormat?: string | null };
 
 /** Autoguardado de un comentario del cliente (borrador hasta que envíe sus ajustes). */
 export async function saveComment(input: CommentInput): Promise<Res & { id?: string }> {
@@ -298,6 +298,7 @@ export async function saveComment(input: CommentInput): Promise<Res & { id?: str
   if (body.length > MAX_COMMENT) return { error: `El comentario no puede pasar de ${MAX_COMMENT} caracteres` };
   const data = {
     body,
+    artFormat: input.target === "ART" && slide.kind === "AD" && isAdFormat(input.artFormat) ? input.artFormat : null,
     imageNo: input.target === "ART" && input.imageNo && input.imageNo >= 1 && input.imageNo <= MAX_ASSETS ? Math.floor(input.imageNo) : null,
     videoSec: input.target === "ART" && input.videoSec != null && input.videoSec >= 0 && input.videoSec <= 99999 ? Math.floor(input.videoSec) : null,
   };
@@ -443,7 +444,7 @@ const snippet = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).t
 /** Crea la tarea del equipo por los ajustes del cliente. Devuelve a quién se asignó. */
 async function createAdjustmentTask(
   review: ReviewRow,
-  comments: { id: string; slideId: string; target: "COPY" | "ART"; body: string; imageNo: number | null; videoSec: number | null; createdAt: Date }[],
+  comments: { id: string; slideId: string; target: "COPY" | "ART"; body: string; imageNo: number | null; videoSec: number | null; artFormat?: string | null; createdAt: Date }[],
   slides: { id: string; position: number; title?: string | null }[],
 ): Promise<string[]> {
   const area = await prisma.area.upsert({ where: { name: "REDES Y ADS" }, create: { name: "REDES Y ADS", color: "#AF52DE" }, update: {} });
@@ -465,7 +466,7 @@ async function createAdjustmentTask(
       assignees: { create: assignees.map((userId) => ({ userId })) },
       subtasks: {
         create: sorted.map((c, i) => ({
-          title: `${slideName(pos.get(c.slideId)!, titles.get(c.slideId))} · ${c.target === "COPY" ? "COPY" : "ARTE"}${c.imageNo ? ` (imagen ${c.imageNo})` : ""}${c.videoSec != null ? ` (video ${fmtSec(c.videoSec)})` : ""} — ${snippet(c.body.replace(/\s+/g, " "), 120)}`.slice(0, 191),
+          title: `${slideName(pos.get(c.slideId)!, titles.get(c.slideId))} · ${c.target === "COPY" ? "COPY" : "ARTE"}${c.imageNo ? ` (imagen ${c.imageNo})` : ""}${c.artFormat ? ` (medida ${formatLabel(c.artFormat)})` : ""}${c.videoSec != null ? ` (video ${fmtSec(c.videoSec)})` : ""} — ${snippet(c.body.replace(/\s+/g, " "), 120)}`.slice(0, 191),
           assigneeId: ownerOf(c.target), position: i, reviewSlideId: c.slideId, reviewCommentId: c.id,
         })),
       },

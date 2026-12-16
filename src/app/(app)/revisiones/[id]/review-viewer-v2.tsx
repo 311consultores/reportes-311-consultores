@@ -13,13 +13,13 @@ import { AdPreview } from "@/components/ad-preview";
 import { PostPreview, FORMATS, NETWORK_LABEL, type Format, type Network } from "@/components/post-preview";
 import { HelpButton, WhatsappButton } from "@/components/review-guide";
 import { ReviewThumb } from "@/components/review-thumb";
-import { artKind, assetUrl, channelsOf, fmtSec, MAX_COMMENT, parseSec } from "@/lib/reviews";
+import { AD_FORMATS, artKind, assetUrl, channelsOf, formatLabel, fmtSec, MAX_COMMENT, parseSec } from "@/lib/reviews";
 import { estimateMinutes } from "@/lib/review-words";
 import { cn } from "@/lib/utils";
 import type { CommentData, ReviewData, SlideData } from "./types";
 
 type Screen = "review" | "summary" | "sent" | "approved";
-type Draft = { key: string; id?: string; target: "COPY" | "ART"; body: string; imageNo: number | null; videoSec: string };
+type Draft = { key: string; id?: string; target: "COPY" | "ART"; body: string; imageNo: number | null; videoSec: string; artFormat: string | null };
 
 const UNDO_MS = 10_000;
 const TOUR_KEY = "revisiones_recorrido_visto";
@@ -71,7 +71,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
 
   const [drafts, setDrafts] = useState<Record<string, Draft[]>>(() => {
     const out: Record<string, Draft[]> = {};
-    for (const s of data.slides) out[s.id] = s.comments.filter((c) => !c.sentAt && c.authorId === meId).map((c) => ({ key: c.id, id: c.id, target: c.target, body: c.body, imageNo: c.imageNo, videoSec: c.videoSec != null ? fmtSec(c.videoSec) : "" }));
+    for (const s of data.slides) out[s.id] = s.comments.filter((c) => !c.sentAt && c.authorId === meId).map((c) => ({ key: c.id, id: c.id, target: c.target, body: c.body, imageNo: c.imageNo, artFormat: c.artFormat ?? null, videoSec: c.videoSec != null ? fmtSec(c.videoSec) : "" }));
     return out;
   });
 
@@ -130,7 +130,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
   }, []);
 
   function addDraft(target: "COPY" | "ART") {
-    setDrafts((d) => ({ ...d, [slide.id]: [...(d[slide.id] ?? []), { key: uid(), target, body: "", imageNo: target === "ART" && kind === "CAROUSEL" ? imgIdx + 1 : null, videoSec: "" }] }));
+    setDrafts((d) => ({ ...d, [slide.id]: [...(d[slide.id] ?? []), { key: uid(), target, body: "", imageNo: target === "ART" && kind === "CAROUSEL" ? imgIdx + 1 : null, artFormat: target === "ART" && slide.kind === "AD" ? "SQUARE" : null, videoSec: "" }] }));
     setChooser(false);
   }
   async function removeDraft(sid: string, dr: Draft) {
@@ -228,7 +228,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
     setSlides((all) => all.map((s) => {
       const mine = draftsOf(s.id);
       if (mine.length === 0) return s;
-      const sent: CommentData[] = mine.map((d) => ({ id: d.id ?? d.key, target: d.target, round: data.round, authorId: meId, authorName: "Tú", body: d.body, imageNo: d.imageNo, videoSec: parseSec(d.videoSec), sentAt: now, createdAt: now, resolvedAt: null, resolvedNote: null }));
+      const sent: CommentData[] = mine.map((d) => ({ id: d.id ?? d.key, target: d.target, round: data.round, authorId: meId, authorName: "Tú", body: d.body, imageNo: d.imageNo, artFormat: d.artFormat, videoSec: parseSec(d.videoSec), sentAt: now, createdAt: now, resolvedAt: null, resolvedNote: null }));
       return { ...s, status: "CAMBIOS", comments: [...s.comments.filter((c) => c.sentAt), ...sent] };
     }));
     setDrafts({});
@@ -361,7 +361,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
         </div>
       )}
       {(drafts[slide.id] ?? []).map((d) => (
-        <DraftCard key={d.key} slideId={slide.id} draft={d} kind={kind} assets={slide.assets} editable={canComment}
+        <DraftCard key={d.key} slideId={slide.id} draft={d} kind={kind} assets={slide.assets} altFormats={slide.kind === "AD" ? ["SQUARE", ...(slide.altAssets ?? []).map((a) => a.format ?? "")] : []} editable={canComment}
           onPatch={(p) => patchDraft(slide.id, d.key, p)} onRemove={() => removeDraft(slide.id, d)} onPickImage={(n) => { if (n) setImgIdx(n - 1); }} currentVideoSec={() => Math.floor(video.current?.currentTime ?? 0)} />
       ))}
       {sentHere.map((c) => <SentItem key={c.id} c={c} />)}
@@ -410,7 +410,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
           </div>
           <div data-tour="preview" className="space-y-2">
             {slide.kind === "AD" ? (
-              <AdPreview key={slide.id} clientId={data.clientId} clientName={data.clientName} hasLogo={data.clientHasLogo} copy={slide.copy} assets={slide.assets} ad={slide.ad} channel={slide.channel} videoRef={video} />
+              <AdPreview key={slide.id} clientId={data.clientId} clientName={data.clientName} hasLogo={data.clientHasLogo} copy={slide.copy} assets={slide.assets} altAssets={slide.altAssets} ad={slide.ad} channel={slide.channel} videoRef={video} />
             ) : <PostPreview clientId={data.clientId} clientName={data.clientName} hasLogo={data.clientHasLogo} copy={slide.copy} assets={slide.assets} network={network} format={format} idx={imgIdx} onIdx={setImgIdx} videoRef={video} kind={slide.kind} />}
             {publishLine && <p className="text-center text-sm font-medium text-zinc-600 dark:text-zinc-300">📅 {publishLine}</p>}
           </div>
@@ -530,7 +530,7 @@ function AskedDone({ items, canCompare, comparing, onCompare }: { items: Comment
         {items.map((c) => (
           <li key={c.id} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-stretch">
             <div className="rounded-2xl bg-black/[0.04] p-3 text-sm dark:bg-white/[0.06]">
-              <p className="mb-0.5 text-xs font-semibold text-zinc-500">Pediste · {c.target === "COPY" ? "Texto" : "Imagen o video"}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""}</p>
+              <p className="mb-0.5 text-xs font-semibold text-zinc-500">Pediste · {c.target === "COPY" ? "Texto" : "Imagen o video"}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.artFormat ? ` · medida ${formatLabel(c.artFormat)}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""}</p>
               <p className="whitespace-pre-wrap">{c.body}</p>
             </div>
             <span className="hidden items-center text-zinc-400 sm:flex" aria-hidden>→</span>
@@ -548,7 +548,7 @@ function AskedDone({ items, canCompare, comparing, onCompare }: { items: Comment
 function SentItem({ c }: { c: CommentData }) {
   return (
     <div className="rounded-2xl border border-black/5 p-3 text-sm dark:border-white/10">
-      <p className="mb-1 text-xs text-zinc-500"><strong className="text-foreground">{c.target === "COPY" ? "Texto" : "Imagen o video"}</strong> · {c.round > 1 ? `Revisión ${c.round}` : "Primera revisión"}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""} · {c.sentAt ? when(c.sentAt) : ""}</p>
+      <p className="mb-1 text-xs text-zinc-500"><strong className="text-foreground">{c.target === "COPY" ? "Texto" : "Imagen o video"}</strong> · {c.round > 1 ? `Revisión ${c.round}` : "Primera revisión"}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.artFormat ? ` · medida ${formatLabel(c.artFormat)}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""} · {c.sentAt ? when(c.sentAt) : ""}</p>
       <p className="whitespace-pre-wrap">{c.body}</p>
       {c.resolvedAt && <p className="mt-2 rounded-lg bg-[#34C759]/10 px-2.5 py-1.5 text-xs font-medium text-[#248A3D] dark:text-[#30D158]">✔ Lo hicimos{c.resolvedNote ? `: ${c.resolvedNote}` : ""}</p>}
     </div>
@@ -556,8 +556,8 @@ function SentItem({ c }: { c: CommentData }) {
 }
 
 /** Un cambio pedido (borrador): se guarda solo mientras se escribe. En un carrusel se toca la imagen; en un video se marca el momento. */
-function DraftCard({ slideId, draft, kind, assets, editable, onPatch, onRemove, onPickImage, currentVideoSec }: {
-  slideId: string; draft: Draft; kind: string; assets: SlideData["assets"]; editable: boolean; onPatch: (p: Partial<Draft>) => void; onRemove: () => void; onPickImage: (n: number | null) => void; currentVideoSec: () => number;
+function DraftCard({ slideId, draft, kind, assets, altFormats, editable, onPatch, onRemove, onPickImage, currentVideoSec }: {
+  slideId: string; draft: Draft; kind: string; assets: SlideData["assets"]; altFormats: string[]; editable: boolean; onPatch: (p: Partial<Draft>) => void; onRemove: () => void; onPickImage: (n: number | null) => void; currentVideoSec: () => number;
 }) {
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">(draft.id ? "saved" : "idle");
   const [err, setErr] = useState<string>();
@@ -576,7 +576,7 @@ function DraftCard({ slideId, draft, kind, assets, editable, onPatch, onRemove, 
       const d = latest.current;
       if (!d.body.trim()) break;
       setState("saving");
-      const r = await saveComment({ id: d.id, slideId, target: d.target, body: d.body, imageNo: d.imageNo, videoSec: d.videoSec.trim() ? parseSec(d.videoSec) : null });
+      const r = await saveComment({ id: d.id, slideId, target: d.target, body: d.body, imageNo: d.imageNo, artFormat: d.artFormat, videoSec: d.videoSec.trim() ? parseSec(d.videoSec) : null });
       if (r.error) { setState("error"); setErr(r.error); } else { setState("saved"); setErr(undefined); if (r.id && !latest.current.id) patchRef.current({ id: r.id }); }
     } while (again.current);
     busy.current = false;
@@ -587,7 +587,7 @@ function DraftCard({ slideId, draft, kind, assets, editable, onPatch, onRemove, 
     if (!draft.body.trim()) return;
     const t = setTimeout(persist, 900);
     return () => clearTimeout(t);
-  }, [draft.body, draft.imageNo, draft.videoSec, persist]);
+  }, [draft.body, draft.imageNo, draft.videoSec, draft.artFormat, persist]);
 
   return (
     <div className="space-y-2.5 rounded-2xl border-2 border-[#007AFF]/40 p-3.5">
@@ -595,6 +595,16 @@ function DraftCard({ slideId, draft, kind, assets, editable, onPatch, onRemove, 
         <p className="text-sm font-semibold">{draft.target === "COPY" ? "✍️ Cambio en el texto" : "🖼️ Cambio en la imagen o el video"}</p>
         {editable && <button type="button" aria-label="Quitar este cambio" onClick={onRemove} className="rounded-lg p-1.5 text-[#FF3B30] hover:bg-[#FF3B30]/10"><Trash2 size={16} /></button>}
       </div>
+      {draft.target === "ART" && altFormats.length > 1 && (
+        <div className="space-y-1.5">
+          <p className="text-xs text-zinc-500">¿Sobre cuál medida del anuncio?</p>
+          <div className="flex flex-wrap gap-2">
+            {AD_FORMATS.filter((f) => altFormats.includes(f.value)).map((f) => (
+              <button key={f.value} type="button" onClick={() => onPatch({ artFormat: f.value })} className={cn("rounded-full border px-3 py-1.5 text-sm font-medium", (draft.artFormat ?? "SQUARE") === f.value ? "border-transparent bg-[#007AFF] text-white" : "border-black/10 dark:border-white/15")}>{f.label}</button>
+            ))}
+          </div>
+        </div>
+      )}
       {draft.target === "ART" && kind === "CAROUSEL" && (
         <div className="space-y-1.5">
           <p className="text-xs text-zinc-500">¿En cuál imagen? Tócala:</p>

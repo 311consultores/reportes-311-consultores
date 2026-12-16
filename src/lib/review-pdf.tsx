@@ -3,7 +3,7 @@ import { Document, Page, Text, View, Image, StyleSheet, renderToBuffer } from "@
 import { prisma } from "@/lib/prisma";
 import { getObject } from "@/lib/storage";
 import { readLogo, readLogo311, type LogoImage } from "@/lib/branding";
-import { channelLabel, ctaLabel, fmtSec, artKind, ART_KIND_LABEL, kindLabel, slideName } from "@/lib/reviews";
+import { channelLabel, ctaLabel, formatLabel, pickCurrent, fmtSec, artKind, ART_KIND_LABEL, kindLabel, slideName } from "@/lib/reviews";
 
 const ACCENT = "#007AFF";
 const MAX_THUMBS = 4; // imágenes por slide que se incluyen en el PDF
@@ -69,12 +69,18 @@ export async function buildReviewPdf(reviewId: string): Promise<{ buffer: Buffer
   const [logo311, logoClient] = await Promise.all([readLogo311(), readLogo(r.client.logoUrl)]);
 
   const slides = await Promise.all(r.slides.map(async (sl) => {
-    const current = sl.assets.filter((a) => a.version === sl.artVersion);
+    const all = pickCurrent(sl.assets, sl.artVersion);
+    const current = all.filter((a) => a.format === "SQUARE");
+    const alt = all.filter((a) => a.format !== "SQUARE");
+    const altImages: { label: string; data: Buffer; format: "jpg" | "png" }[] = [];
+    for (const a of alt.filter((x) => x.type === "IMAGE")) {
+      try { altImages.push({ label: formatLabel(a.format), data: await getObject(a.key), format: a.key.endsWith(".png") ? "png" : "jpg" }); } catch { /* se omite */ }
+    }
     const images: { data: Buffer; format: "jpg" | "png" }[] = [];
     for (const a of current.filter((x) => x.type === "IMAGE").slice(0, MAX_THUMBS)) {
       try { images.push({ data: await getObject(a.key), format: a.key.endsWith(".png") ? "png" : "jpg" }); } catch { /* archivo no disponible: se omite */ }
     }
-    return { ...sl, current, images, kind: artKind(current), slideKind: sl.kind };
+    return { ...sl, current, images, kind: artKind(current), slideKind: sl.kind, alt, altImages };
   }));
 
   const doc = (
@@ -121,7 +127,7 @@ export async function buildReviewPdf(reviewId: string): Promise<{ buffer: Buffer
                   </Text>
                 </>
               )}
-              <Text style={s.label}>Arte</Text>
+              <Text style={s.label}>Arte{sl.slideKind === "AD" ? " · 1:1" : ""}</Text>
               {sl.images.length > 0 && (
                 <View style={s.thumbs}>
                   {sl.images.map((img, i) => (
@@ -130,13 +136,25 @@ export async function buildReviewPdf(reviewId: string): Promise<{ buffer: Buffer
                   ))}
                 </View>
               )}
+              {sl.slideKind === "AD" && sl.altImages.length > 0 && (
+                <View style={s.thumbs}>
+                  {sl.altImages.map((img, i) => (
+                    <View key={i}>
+                      <Text style={s.note}>{img.label}</Text>
+                      {/* eslint-disable-next-line jsx-a11y/alt-text -- el <Image> de react-pdf no admite alt */}
+                      <Image src={img} style={s.thumb} />
+                    </View>
+                  ))}
+                </View>
+              )}
+              {sl.slideKind === "AD" && sl.alt.filter((x) => x.type === "VIDEO").map((x) => <Text key={x.id} style={s.note}>Video {formatLabel(x.format)}: {x.name} (disponible en el portal)</Text>)}
               {sl.kind === "VIDEO" && <Text style={s.note}>Video: {sl.current[0]?.name} (no se incluye en el PDF; está disponible en el portal)</Text>}
               {sl.current.filter((x) => x.type === "IMAGE").length > MAX_THUMBS && <Text style={s.note}>+ {sl.current.filter((x) => x.type === "IMAGE").length - MAX_THUMBS} imagen(es) más en el portal</Text>}
               {sl.comments.length > 0 && <Text style={s.label}>Comentarios y ajustes</Text>}
               {sl.comments.map((c) => (
                 <View key={c.id} style={s.comment} wrap={false}>
                   <Text style={s.commentHead}>
-                    Ronda {c.round} · {c.target === "COPY" ? "Copy" : "Arte"}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""} · {(c.author?.name ?? c.authorName ?? "Cliente")} · {c.sentAt ? fmtWhen(c.sentAt) : ""}
+                    Ronda {c.round} · {c.target === "COPY" ? "Copy" : "Arte"}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.artFormat ? ` · medida ${formatLabel(c.artFormat)}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""} · {(c.author?.name ?? c.authorName ?? "Cliente")} · {c.sentAt ? fmtWhen(c.sentAt) : ""}
                   </Text>
                   <Text>{c.body}</Text>
                   {c.resolvedAt && <Text style={s.resolved}>Resuelto{c.resolvedNote ? `: ${c.resolvedNote}` : ""}</Text>}
