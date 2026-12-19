@@ -120,7 +120,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="max-w-4xl space-y-6">
-      <Link href="/" className="btn-outline inline-flex">
+      <Link href="/reportes" className="btn-outline inline-flex">
         <ArrowLeft size={16} /> Reportes
       </Link>
 

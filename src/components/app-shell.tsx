@@ -4,19 +4,19 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Building2, ChevronDown, FileSignature, HandCoins, Presentation, FileText, Gamepad2, Gauge, HardDrive, KanbanSquare, Menu, Smartphone, StickyNote, Receipt, ScrollText, Settings, Sparkles, Users, UserPlus, Wallet, X,
+  Building2, ChevronDown, Home, FileSignature, HandCoins, Presentation, FileText, Gamepad2, Gauge, HardDrive, KanbanSquare, Menu, Smartphone, StickyNote, Receipt, ScrollText, Settings, Sparkles, Users, UserPlus, Wallet, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ScrollToTop } from "@/components/scroll-to-top";
 
-const ICONS = { notas: StickyNote, app: Smartphone, tareas: KanbanSquare, reportes: FileText, clientes: Building2, registros: UserPlus, facturas: Receipt, finanzas: Wallet, desempeno: Gauge, retas: Gamepad2, documentos: FileSignature, revisiones: Presentation, reembolsos: HandCoins, general: Settings, log: ScrollText, usuarios: Users, novedades: Sparkles, almacenamiento: HardDrive };
+const ICONS = { inicio: Home, notas: StickyNote, app: Smartphone, tareas: KanbanSquare, reportes: FileText, clientes: Building2, registros: UserPlus, facturas: Receipt, finanzas: Wallet, desempeno: Gauge, retas: Gamepad2, documentos: FileSignature, revisiones: Presentation, reembolsos: HandCoins, general: Settings, log: ScrollText, usuarios: Users, novedades: Sparkles, almacenamiento: HardDrive };
 export type IconName = keyof typeof ICONS;
 
 export type NavItem = { href: string; label: string; icon: IconName; badge?: number; dot?: boolean };
 export type NavGroup = { id: string; title: string; items: NavItem[] };
 
 const isActive = (path: string, href: string) =>
-  href === "/" ? path === "/" || path.startsWith("/reportes") : path === href || path.startsWith(href + "/");
+  href === "/" ? path === "/" : path === href || path.startsWith(href + "/");
 
 const Badge = ({ n, className }: { n: number; className?: string }) => (
   <span className={cn("rounded-full bg-[#FF3B30] px-2 py-0.5 text-xs font-semibold text-white", className)}>{n}</span>
@@ -26,7 +26,7 @@ function Group({ group, open, onToggle, path }: { group: NavGroup; open: boolean
   const total = group.items.reduce((s, i) => s + (i.badge ?? 0), 0);
   return (
     <div>
-      <button
+      {group.title && <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
@@ -36,8 +36,8 @@ function Group({ group, open, onToggle, path }: { group: NavGroup; open: boolean
         {!open && total > 0 && <Badge n={total} />}
         {!open && group.items.some((i) => i.dot) && <span className="h-2 w-2 rounded-full bg-[#007AFF]" aria-label="Hay novedades" />}
         <ChevronDown size={14} className={cn("transition-transform duration-200 ease-out", !open && "-rotate-90")} />
-      </button>
-      {open && (
+      </button>}
+      {(open || !group.title) && (
         <div className="mt-0.5 space-y-0.5">
           {group.items.map((it) => {
             const Icon = ICONS[it.icon];
@@ -75,7 +75,7 @@ export function AppShell({
 }) {
   const path = usePathname();
   const all = [...groups, ...bottomGroups];
-  const activeGroup = all.find((g) => g.items.some((i) => isActive(path, i.href)))?.id;
+  const activeGroup = all.filter((g) => g.title).find((g) => g.items.some((i) => isActive(path, i.href)))?.id;
   const [openMap, setOpenMap] = useState<Record<string, boolean>>(() => Object.fromEntries(all.map((g) => [g.id, g.id === activeGroup])));
   const [drawer, setDrawer] = useState(false);
 

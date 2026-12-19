@@ -2,6 +2,11 @@
 export type ChangeEntry = { id: string; date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: "e34", date: "2026-12-20", title: "Nueva pantalla de Inicio", items: [
+    "Nuevo «Inicio» para cada perfil, con lo que necesita tu atención hoy: indicadores (por cobrar, vencido, tareas del día, revisiones por aprobar, según tu rol), tus tareas próximas, revisiones, reportes en proceso y facturas vencidas.",
+    "Botones de acceso rápido: nuevo reporte, nueva tarea, revisiones, facturas y notas.",
+    "La lista de reportes ahora vive en «Reportes» (dirección /reportes); el menú tiene «Inicio» como primera opción.",
+  ] },
   { id: "e33", date: "2026-12-19", title: "Facturas más legibles, Notas y limpieza del menú", items: [
     "Facturas: el estatus ahora es una etiqueta del largo de su texto (al pulsarla se abre la lista de opciones) y la fecha de envío se muestra en dos líneas, fecha arriba y hora abajo. Lo mismo en las listas de Documentos y de Registro de clientes.",
     "Facturas: «Abonado» y «Saldo» se unificaron en una sola columna «Saldo», con «Abonado» pequeño debajo cuando hay abonos, para que la tabla se corte menos.",

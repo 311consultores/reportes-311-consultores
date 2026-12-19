@@ -54,12 +54,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // Menú por rol: Operación, Administración y (abajo) Configuración
   const groups: NavGroup[] = [
+    { id: "inicio", title: "", items: [{ href: "/", label: "Inicio", icon: "inicio" as const }] },
     {
       id: "operacion",
       title: "Operación",
       items: [
         ...(user.role !== "CLIENTE" ? [{ href: "/tareas", label: "Tareas", icon: "tareas" as const, badge: tasksToReview }] : []),
-        ...(!isProject ? [{ href: "/", label: "Reportes", icon: "reportes" as const, badge: pendingEdits }] : []),
+        ...(!isProject ? [{ href: "/reportes", label: "Reportes", icon: "reportes" as const, badge: pendingEdits }] : []),
         ...([{ href: "/revisiones", label: "Revisiones", icon: "revisiones" as const, badge: reviewBadge }]),
         ...(user.role !== "CLIENTE" ? [{ href: "/notas", label: "Notas", icon: "notas" as const }, { href: "/retas", label: "Las Retas", icon: "retas" as const }] : []),
         ...(isOps || isProject ? [{ href: "/clientes", label: "Clientes y proyectos", icon: "clientes" as const }] : []),
