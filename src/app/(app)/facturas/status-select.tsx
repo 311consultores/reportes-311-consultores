@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { InvoiceKind } from "@prisma/client";
 import { cancelInvoice, reactivateInvoice, revertInvoicePaid } from "@/app/actions/invoices";
@@ -69,18 +70,22 @@ export function StatusSelect({
 
   return (
     <span className="inline-flex flex-col items-start gap-1">
-      <select
-        aria-label={`Estatus: ${STATUS_LABEL[status]}. Elige para cambiarlo`}
-        title="Cambiar el estatus"
-        disabled={busy}
-        value=""
-        onChange={(e) => { const t = e.target.value as Target; e.target.value = ""; if (t) void choose(t); }}
-        className={cn("cursor-pointer appearance-none rounded-full border-0 py-1 pl-3 pr-7 text-xs font-medium outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-[#007AFF] disabled:opacity-50", PILL_STYLE[status])}
-        style={{ backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center", backgroundSize: "12px", backgroundImage: "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888888' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>\")" }}
-      >
-        <option value="" disabled hidden>{STATUS_LABEL[status]}</option>
-        {targets.map((t) => <option key={t} value={t} className="text-foreground">{status === "PAGADA" && t === "ENVIADA" ? "Enviada (revertir pago)" : status === "CANCELADA" && t === "ENVIADA" ? "Enviada (reactivar)" : t === "PAGADA" ? "Pagada / abono" : STATUS_LABEL[t]}</option>)}
-      </select>
+      <span className={cn("relative inline-flex items-center gap-1 whitespace-nowrap rounded-full py-1 pl-3 pr-2 text-xs font-medium transition-opacity focus-within:ring-2 focus-within:ring-[#007AFF]", busy ? "opacity-50" : "hover:opacity-80", PILL_STYLE[status])}>
+        {STATUS_LABEL[status]}
+        <ChevronDown size={12} aria-hidden className="opacity-60" />
+        {/* El selector va encima, invisible: así la etiqueta mide lo que mide su texto y al pulsarla se abre la lista */}
+        <select
+          aria-label={`Estatus: ${STATUS_LABEL[status]}. Elige para cambiarlo`}
+          title="Cambiar el estatus"
+          disabled={busy}
+          value=""
+          onChange={(e) => { const t = e.target.value as Target; e.target.value = ""; if (t) void choose(t); }}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        >
+          <option value="" disabled hidden>{STATUS_LABEL[status]}</option>
+          {targets.map((t) => <option key={t} value={t} className="text-foreground">{status === "PAGADA" && t === "ENVIADA" ? "Enviada (revertir pago)" : status === "CANCELADA" && t === "ENVIADA" ? "Enviada (reactivar)" : t === "PAGADA" ? "Pagada / abono" : STATUS_LABEL[t]}</option>)}
+        </select>
+      </span>
       {error && <span className="max-w-[18rem] text-xs text-destructive">{error}</span>}
       <PayDialog id={id} kind={kind} today={today} label={label} balance={balance} open={payOpen} onClose={() => setPayOpen(false)} />
     </span>

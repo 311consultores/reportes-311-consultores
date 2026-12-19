@@ -31,7 +31,7 @@ export const formatCents = (cents: number) => mxn.format(cents / 100);
 export const formatDecimal = (d: Prisma.Decimal | string | number) => formatCents(decimalToCents(d));
 
 // ---------- Fechas (hora de la Ciudad de México; no tiene horario de verano desde 2022) ----------
-const TZ = "America/Mexico_City";
+export const TZ = "America/Mexico_City";
 const MX_OFFSET_HOURS = 6;
 
 /** Hoy en México como "AAAA-MM-DD". */

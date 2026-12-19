@@ -1,3 +1,4 @@
+import { DateTimeCell } from "@/components/date-time-cell";
 import Link from "next/link";
 import { FilePlus2, Settings } from "lucide-react";
 import type { DocKind, Prisma } from "@prisma/client";
@@ -86,7 +87,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                 </td>
                 <td className="td">{d.client.companyName}</td>
                 <td className="td">{d.createdBy.name}</td>
-                <td className="td whitespace-nowrap">{fmtDateTime(d.sentAt ?? d.createdAt)}</td>
+                <td className="td"><DateTimeCell date={d.sentAt ?? d.createdAt} /></td>
                 <td className="td">
                   <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", d.status === "ENVIADO" ? "bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]" : "bg-[#FF9500]/15 text-[#B25E00] dark:text-[#FFB340]")}>
                     {d.status === "ENVIADO" ? "Enviado" : "Borrador"}

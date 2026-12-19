@@ -4,12 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Building2, ChevronDown, FileSignature, HandCoins, Presentation, FileText, Gamepad2, Gauge, HardDrive, KanbanSquare, Megaphone, Menu, Smartphone, StickyNote, Receipt, ScrollText, Settings, Sparkles, Users, UserPlus, Wallet, X,
+  Building2, ChevronDown, FileSignature, HandCoins, Presentation, FileText, Gamepad2, Gauge, HardDrive, KanbanSquare, Menu, Smartphone, StickyNote, Receipt, ScrollText, Settings, Sparkles, Users, UserPlus, Wallet, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ScrollToTop } from "@/components/scroll-to-top";
 
-const ICONS = { baul: StickyNote, app: Smartphone, tareas: KanbanSquare, reportes: FileText, clientes: Building2, registros: UserPlus, facturas: Receipt, finanzas: Wallet, desempeno: Gauge, retas: Gamepad2, meta: Megaphone, documentos: FileSignature, revisiones: Presentation, reembolsos: HandCoins, general: Settings, log: ScrollText, usuarios: Users, novedades: Sparkles, almacenamiento: HardDrive };
+const ICONS = { notas: StickyNote, app: Smartphone, tareas: KanbanSquare, reportes: FileText, clientes: Building2, registros: UserPlus, facturas: Receipt, finanzas: Wallet, desempeno: Gauge, retas: Gamepad2, documentos: FileSignature, revisiones: Presentation, reembolsos: HandCoins, general: Settings, log: ScrollText, usuarios: Users, novedades: Sparkles, almacenamiento: HardDrive };
 export type IconName = keyof typeof ICONS;
 
 export type NavItem = { href: string; label: string; icon: IconName; badge?: number; dot?: boolean };
@@ -34,6 +34,7 @@ function Group({ group, open, onToggle, path }: { group: NavGroup; open: boolean
       >
         <span className="flex-1 text-left">{group.title}</span>
         {!open && total > 0 && <Badge n={total} />}
+        {!open && group.items.some((i) => i.dot) && <span className="h-2 w-2 rounded-full bg-[#007AFF]" aria-label="Hay novedades" />}
         <ChevronDown size={14} className={cn("transition-transform duration-200 ease-out", !open && "-rotate-90")} />
       </button>
       {open && (

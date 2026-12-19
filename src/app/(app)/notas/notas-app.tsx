@@ -15,7 +15,7 @@ type Section = "notas" | "compartidas" | "archivo" | "papelera" | `label:${strin
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const plain = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ");
 
-/** Baúl: notas privadas estilo Google Keep, con etiquetas, colores, recordatorios y notas compartidas. */
+/** Notas: notas privadas estilo Google Keep, con etiquetas, colores, recordatorios y notas compartidas. */
 export function BaulApp({ notes, labels, clients, tasks, people, isOps, openId }: BaulData & { notes: NoteCard[]; openId?: string }) {
   const router = useRouter();
   const { confirm } = useDialogs();
@@ -27,7 +27,7 @@ export function BaulApp({ notes, labels, clients, tasks, people, isOps, openId }
   const [dragId, setDragId] = useState<string>();
   const data: BaulData = { labels, clients, tasks, people, isOps };
 
-  // Si se llega desde un aviso (?nota=…) estando ya en el Baúl, se abre esa nota
+  // Si se llega desde un aviso (?nota=…) estando ya en Notas, se abre esa nota
   if (openId !== prevOpenId) {
     setPrevOpenId(openId);
     if (openId && notes.some((n) => n.id === openId)) setOpenNote(openId);
@@ -97,17 +97,17 @@ export function BaulApp({ notes, labels, clients, tasks, people, isOps, openId }
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="page-title mr-auto">Baúl</h1>
+        <h1 className="page-title mr-auto">Notas</h1>
         <div className="relative w-full sm:w-80">
           <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
-          <input className="input pl-10 pr-9" placeholder="Buscar en tus notas…" aria-label="Buscar en el Baúl" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input pl-10 pr-9" placeholder="Buscar en tus notas…" aria-label="Buscar en Notas" value={q} onChange={(e) => setQ(e.target.value)} />
           {q && <button type="button" aria-label="Borrar búsqueda" onClick={() => setQ("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-zinc-500 hover:bg-black/5"><X size={14} /></button>}
         </div>
       </div>
-      <p className="rounded-xl bg-[#FF9500]/10 px-4 py-2 text-xs text-[#B25E00] dark:text-[#FFB340]">🔒 Tus notas son privadas: solo las ves tú y las personas con quienes las compartas. <strong>No guardes contraseñas</strong> en el Baúl.</p>
+      <p className="rounded-xl bg-[#FF9500]/10 px-4 py-2 text-xs text-[#B25E00] dark:text-[#FFB340]">🔒 Tus notas son privadas: solo las ves tú y las personas con quienes las compartas. <strong>No guardes contraseñas</strong> en Notas.</p>
 
       <div className="grid gap-5 md:grid-cols-[14rem_1fr]">
-        <nav className="space-y-1" aria-label="Secciones del Baúl">
+        <nav className="space-y-1" aria-label="Secciones de Notas">
           {navBtn("notas", "Mis notas", <StickyNote size={16} />, counts.notas)}
           {navBtn("compartidas", "Compartidas conmigo", <Users size={16} />, counts.compartidas)}
           {navBtn("archivo", "Archivadas", <Archive size={16} />, counts.archivo)}
@@ -160,7 +160,7 @@ export function BaulApp({ notes, labels, clients, tasks, people, isOps, openId }
         </div>
       </div>
 
-      {current && <NoteEditor key={current.id} note={current} data={data} onClose={() => { setOpenNote(null); router.refresh(); if (openId) router.replace("/baul", { scroll: false }); }} />}
+      {current && <NoteEditor key={current.id} note={current} data={data} onClose={() => { setOpenNote(null); router.refresh(); if (openId) router.replace("/notas", { scroll: false }); }} />}
     </div>
   );
 }

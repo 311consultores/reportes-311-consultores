@@ -225,10 +225,10 @@ export function TaskDetail({ task, notes = [], team = [], role, meId, onMove, on
 
         {notes.length > 0 && (
           <div>
-            <h3 className="mb-1 text-sm font-semibold">Notas del Baúl vinculadas</h3>
+            <h3 className="mb-1 text-sm font-semibold">Notas vinculadas</h3>
             <ul className="flex flex-wrap gap-2">
               {notes.map((n) => (
-                <li key={n.id}><Link href={`/baul?nota=${n.id}`} className="link inline-flex items-center gap-1.5 rounded-full bg-black/5 px-3 py-1 text-sm dark:bg-white/10">📒 {n.title}</Link></li>
+                <li key={n.id}><Link href={`/notas?nota=${n.id}`} className="link inline-flex items-center gap-1.5 rounded-full bg-black/5 px-3 py-1 text-sm dark:bg-white/10">📒 {n.title}</Link></li>
               ))}
             </ul>
           </div>

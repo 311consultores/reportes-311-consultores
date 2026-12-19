@@ -49,7 +49,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const birthdays = (await prisma.user.findMany({ where: { active: true, birthday: { not: null }, role: { in: ASSIGNABLE_ROLES } }, select: { id: true, name: true, photoUrl: true, birthday: true } }))
     .map((u) => ({ id: u.id, name: u.name, photoUrl: u.photoUrl, md: u.birthday as string }));
 
-  // «Convertir en tarea» desde el Baúl: se precarga el formulario con la nota (solo Admin y Editor; la nota debe ser suya o compartida con la persona)
+  // «Convertir en tarea» desde el Notas: se precarga el formulario con la nota (solo Admin y Editor; la nota debe ser suya o compartida con la persona)
   let prefill: TaskPrefill | undefined;
   if (nota && isOps && /^[0-9a-f-]{36}$/i.test(nota)) {
     const n = await prisma.note.findFirst({ where: { id: nota, trashedAt: null, OR: [{ ownerId: user.id }, { shares: { some: { userId: user.id } } }] }, include: { items: { orderBy: { position: "asc" } } } });
@@ -64,7 +64,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     }
   }
 
-  // Notas del Baúl vinculadas a estas tareas (solo las que esta persona puede ver: suyas o compartidas con ella)
+  // Notas vinculadas a estas tareas (solo las que esta persona puede ver: suyas o compartidas con ella)
   const linked = await prisma.note.findMany({
     where: { taskId: { in: rows.map((r) => r.id) }, trashedAt: null, OR: [{ ownerId: user.id }, { shares: { some: { userId: user.id } } }] },
     select: { id: true, title: true, taskId: true },

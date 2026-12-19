@@ -3,8 +3,10 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Download, Landmark, Plus } from "lucid
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { dateOnly, displayStatus, fmtDate, fmtDateTime, formatCents, formatDecimal, decimalToCents, KIND_LABEL, accountLabel, todayMx } from "@/lib/finance";
+import { dateOnly, displayStatus, fmtDate, formatCents, formatDecimal, decimalToCents, KIND_LABEL, accountLabel, todayMx } from "@/lib/finance";
 import { filtersToWhere, invoiceOrderBy, invoiceScope, parseFilters, statusWhere, type InvoiceFilters } from "@/lib/invoices";
+import { HelpTip } from "@/components/help-tip";
+import { DateTimeCell } from "@/components/date-time-cell";
 import { InvoiceForm } from "./invoice-form";
 import { StatusSelect } from "./status-select";
 import { StatusPill } from "./status-pill";
@@ -29,9 +31,9 @@ function SortTh({ id, label, f, className }: { id: Exclude<InvoiceFilters["orden
   );
 }
 
-const Kpi = ({ label, value, hint, tone }: { label: string; value: string; hint: string; tone?: "red" | "green" | "blue" }) => (
+const Kpi = ({ label, value, hint, tone, help }: { label: string; value: string; hint: string; tone?: "red" | "green" | "blue"; help: string }) => (
   <div className="card space-y-1">
-    <p className="meta">{label}</p>
+    <p className="meta">{label}<HelpTip text={help} label={`¿Qué mide «${label}»?`} /></p>
     <p className={`text-2xl font-semibold tracking-tight ${tone === "red" ? "text-[#D70015] dark:text-[#FF453A]" : tone === "green" ? "text-[#248A3D] dark:text-[#30D158]" : ""}`}>{value}</p>
     <p className="text-xs text-zinc-500">{hint}</p>
   </div>
@@ -89,10 +91,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
 
       {!isClient && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Kpi label="Facturado" value={sum(facturado)} hint="Todo lo registrado, sin canceladas" />
-          <Kpi label="Cobrado" value={formatCents(cobradoCents)} hint="Documentos pagados y abonos" tone="green" />
-          <Kpi label="Pendiente por cobrar" value={formatCents(pendCents)} hint="Saldo de las enviadas dentro de su plazo" tone="blue" />
-          <Kpi label="Vencido" value={formatCents(vencCents)} hint="Saldo de las enviadas con fecha límite pasada" tone="red" />
+          <Kpi label="Facturado" value={sum(facturado)} hint="Todo lo registrado, sin canceladas" help="Suma del total de todas las facturas y recibos registrados (pagados o enviados), con los filtros de la pantalla. No incluye los cancelados." />
+          <Kpi label="Cobrado" value={formatCents(cobradoCents)} hint="Documentos pagados y abonos" tone="green" help="Lo que ya entró: el total de los documentos Pagados más los abonos registrados en documentos que aún están Enviados." />
+          <Kpi label="Pendiente por cobrar" value={formatCents(pendCents)} hint="Saldo de las enviadas dentro de su plazo" tone="blue" help="Lo que falta cobrar de los documentos Enviados cuya fecha límite es hoy o después (total menos abonos)." />
+          <Kpi label="Vencido" value={formatCents(vencCents)} hint="Saldo de las enviadas con fecha límite pasada" tone="red" help="Lo que falta cobrar de los documentos Enviados cuya fecha límite ya pasó (total menos abonos)." />
         </div>
       )}
 
@@ -169,7 +171,6 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
               {!isClient && <SortTh id="cliente" label="Cliente" f={f} />}
               <SortTh id="descripcion" label="Descripción" f={f} />
               <SortTh id="total" label="Total" f={f} className="text-right" />
-              <th className="th text-right">Abonado</th>
               <th className="th text-right">Saldo</th>
               <SortTh id="limite" label="Fecha límite" f={f} />
               <SortTh id="estatus" label="Estatus" f={f} />
@@ -185,7 +186,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
               const saldo = r.status === "CANCELADA" ? 0 : r.status === "PAGADA" ? 0 : decimalToCents(r.total) - abonado;
               return (
                 <tr key={r.id} className="transition-colors duration-200 hover:bg-black/[0.02] dark:hover:bg-white/[0.04]">
-                  {!isClient && <td className="td whitespace-nowrap text-sm">{fmtDateTime(r.sentAt)}</td>}
+                  {!isClient && <td className="td text-sm"><DateTimeCell date={r.sentAt} /></td>}
                   <td className="td text-sm">
                     <span className="font-medium">{KIND_LABEL[r.kind]}</span>
                     {r.number && <span className="block text-xs text-zinc-500">{r.number}</span>}
@@ -194,8 +195,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                   {!isClient && <td className="td text-sm">{r.client.companyName}</td>}
                   <td className="td max-w-xs text-sm">{r.description}</td>
                   <td className="td whitespace-nowrap text-right text-sm font-medium">{formatDecimal(r.total)}</td>
-                  <td className="td whitespace-nowrap text-right text-sm text-zinc-500">{abonado > 0 ? formatCents(abonado) : "—"}</td>
-                  <td className="td whitespace-nowrap text-right text-sm font-medium">{r.status === "CANCELADA" ? "—" : formatCents(saldo)}</td>
+                  <td className="td whitespace-nowrap text-right text-sm font-medium">
+                    {r.status === "CANCELADA" ? "—" : formatCents(saldo)}
+                    {abonado > 0 && r.status !== "CANCELADA" && <span className="block text-xs font-normal text-zinc-500">Abonado {formatCents(abonado)}</span>}
+                  </td>
                   <td className="td whitespace-nowrap text-sm">{fmtDate(r.dueDate)}</td>
                   <td className="td">
                     {!isClient ? (
@@ -225,7 +228,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
               );
             })}
             {rows.length === 0 && (
-              <tr><td colSpan={isClient ? 8 : 12} className="td py-8 text-center text-zinc-500">{filtered ? "No hay resultados con estos filtros" : "Aún no hay facturas ni recibos registrados"}</td></tr>
+              <tr><td colSpan={isClient ? 7 : 11} className="td py-8 text-center text-zinc-500">{filtered ? "No hay resultados con estos filtros" : "Aún no hay facturas ni recibos registrados"}</td></tr>
             )}
           </tbody>
         </table>

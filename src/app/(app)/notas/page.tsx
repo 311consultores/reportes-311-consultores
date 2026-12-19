@@ -4,9 +4,9 @@ import { requireUser } from "@/lib/auth";
 import { publishedWhere } from "@/lib/task-visibility";
 import { noteInclude, toNoteCard } from "@/lib/notes";
 import { TRASH_DAYS } from "@/lib/note-types";
-import { BaulApp } from "./baul-app";
+import { BaulApp } from "./notas-app";
 
-export const metadata = { title: "Baúl | Portal de Operaciones" };
+export const metadata = { title: "Notas | Portal de Operaciones" };
 
 const trashCutoff = () => new Date(Date.now() - TRASH_DAYS * 86_400_000);
 

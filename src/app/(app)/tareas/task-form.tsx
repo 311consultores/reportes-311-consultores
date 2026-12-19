@@ -35,7 +35,7 @@ export function TaskForm({ clients, team, areas, task, prefill, chainFrom, initi
   const [subs, setSubs] = useState<{ key: number; id: string; title: string; who: string; due: string }[]>(() =>
     task
       ? task.subtasks.map((s, i) => ({ key: 1000 + i, id: s.id, title: s.title, who: s.assigneeId ?? "", due: s.dueAt ? toMxInput(new Date(s.dueAt)) : "" }))
-      : (prefill?.subtasks ?? []).map((t, i) => ({ key: 2000 + i, id: "", title: t, who: "", due: "" })), // los elementos de una lista del Baúl pasan a ser subtareas
+      : (prefill?.subtasks ?? []).map((t, i) => ({ key: 2000 + i, id: "", title: t, who: "", due: "" })), // los elementos de una lista de Notas pasan a ser subtareas
   );
   const [areaId, setAreaId] = useState(task?.areaId ?? "");
   const [publishAt, setPublishAt] = useState(task?.publishAt ? toMxInput(new Date(task.publishAt)) : "");

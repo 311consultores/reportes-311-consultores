@@ -2,6 +2,36 @@
 export type ChangeEntry = { id: string; date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: "e33", date: "2026-12-19", title: "Facturas más legibles, Notas y limpieza del menú", items: [
+    "Facturas: el estatus ahora es una etiqueta del largo de su texto (al pulsarla se abre la lista de opciones) y la fecha de envío se muestra en dos líneas, fecha arriba y hora abajo. Lo mismo en las listas de Documentos y de Registro de clientes.",
+    "Facturas: «Abonado» y «Saldo» se unificaron en una sola columna «Saldo», con «Abonado» pequeño debajo cuando hay abonos, para que la tabla se corte menos.",
+    "Facturas: cada indicador de arriba (Facturado, Cobrado, Pendiente por cobrar y Vencido) tiene un «?» que explica qué mide.",
+    "El menú «Baúl» ahora se llama «Notas» (la dirección es /notas; los enlaces guardados del Baúl siguen funcionando).",
+    "«Novedades» pasó al final de Configuración.",
+    "Se eliminó el módulo «Campañas Meta» (menú, pantallas y la guía con IA).",
+  ] },
+  { id: "e32", date: "2026-12-17", title: "Imágenes más livianas y pantalla de Almacenamiento", items: [
+    "Las imágenes que se suben a Revisiones se optimizan en el navegador antes de subirlas (calidad alta y máximo 2160 px por lado, con la misma proporción). Los PNG con transparencia se conservan.",
+    "Al subir un video de más de 30 MB aparece un aviso para exportarlo más liviano.",
+    "Nueva pantalla «Almacenamiento» (solo Administrador): cuánto ocupa cada módulo, el espacio libre del disco y las revisiones más pesadas.",
+    "El Administrador puede borrar las versiones anteriores del arte de una revisión ya aprobada (con motivo; queda en el historial).",
+  ] },
+  { id: "e31", date: "2026-12-16", title: "Medidas del arte de los anuncios (AD)", items: [
+    "Un AD ahora acepta el arte en tres medidas: 1:1, 9:16 y 1200 × 628, cada una en imagen o video. Las medidas 9:16 y 1200 × 628 son opcionales.",
+    "Las imágenes se validan por su proporción (con un margen del 2 %) al subirlas.",
+    "La vista previa usa la medida que corresponde a cada ubicación y avisa cuando falta alguna.",
+    "El cliente indica sobre cuál medida pide un cambio, y el equipo sube el arte nuevo solo de la medida que cambió. El PDF incluye las tres medidas.",
+  ] },
+  { id: "e30", date: "2026-12-15", title: "Vista previa de anuncios (AD) estilo Meta", items: [
+    "Al elegir el tipo AD, la vista previa imita el Administrador de anuncios de Meta: feed de Facebook, feed de Instagram, Historias y Reels, y Columna derecha.",
+    "Nuevos datos del anuncio: título, descripción, botón y dominio; en carruseles, título y botón por tarjeta.",
+    "El tipo CARRUSEL ahora se muestra como ÁLBUM: mosaico en Facebook y carrusel en Instagram.",
+    "Se eliminó la «Subida rápida» del armado de revisiones.",
+  ] },
+  { id: "e29", date: "2026-12-11", title: "Responsables de revisiones y panel del cliente", items: [
+    "Editores y PROJECT 311 ya pueden ser responsables de copy y de arte en una revisión, igual que el TEAM 311.",
+    "Corrección: los clientes con usuario vuelven a ver en su panel las revisiones publicadas de su empresa.",
+  ] },
   { id: "e28", date: "2026-12-10", title: "Revisiones por código, abonos, cumpleaños y novedades", items: [
     "La nueva pantalla de Revisiones («Mi día» y el armador con vista previa) ya es la predeterminada para todos.",
     "Los clientes entran a su revisión con un código de 4 números (en /r) o con el enlace directo que reciben por correo o WhatsApp. Ya no necesitan usuario ni contraseña para revisar.",

@@ -12,5 +12,5 @@ export const PUSH_GROUPS: PushGroup[] = [
   { id: "reembolsos", label: "Reembolsos: solicitudes (ADMIN) y su resultado", kinds: ["REIMB_REQUESTED", "REIMB_RESULT"] },
   { id: "nomina", label: "Nómina: hoy toca pagar", kinds: ["PAYROLL_DUE"], ops: true },
   { id: "retas", label: "Las Retas: te superan o te quitan el primer lugar", kinds: ["GAME_BEATEN"] },
-  { id: "baul", label: "Notas del Baúl compartidas contigo y recordatorios", kinds: ["NOTE_SHARED", "NOTE_REMINDER"] },
+  { id: "baul", label: "Notas compartidas contigo y recordatorios", kinds: ["NOTE_SHARED", "NOTE_REMINDER"] },
 ];

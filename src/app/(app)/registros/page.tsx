@@ -1,3 +1,4 @@
+import { DateTimeCell } from "@/components/date-time-cell";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
@@ -40,7 +41,7 @@ export default async function RegistrosPage() {
             <tbody className="divide-y divide-black/5 dark:divide-white/10">
               {pending.map((r) => (
                 <tr key={r.id} className="transition-colors duration-200 hover:bg-black/[0.02] dark:hover:bg-white/[0.04]">
-                  <td className="td whitespace-nowrap">{when(r.createdAt)}</td>
+                  <td className="td"><DateTimeCell date={r.createdAt} /></td>
                   <td className="td font-medium">{r.companyName}</td>
                   <td className="td">{r.contactName} {r.contactLastName}<br /><span className="meta">{r.contactEmail}</span></td>
                   <td className="td">{r.requiresInvoice ? "Sí" : "No"}</td>
@@ -65,7 +66,7 @@ export default async function RegistrosPage() {
             <tbody className="divide-y divide-black/5 dark:divide-white/10">
               {history.map((r) => (
                 <tr key={r.id}>
-                  <td className="td whitespace-nowrap">{r.reviewedAt ? when(r.reviewedAt) : "—"}</td>
+                  <td className="td">{r.reviewedAt ? <DateTimeCell date={r.reviewedAt} /> : "—"}</td>
                   <td className="td font-medium">{r.companyName}</td>
                   <td className="td">
                     <span
