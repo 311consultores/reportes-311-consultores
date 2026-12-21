@@ -7,7 +7,7 @@ export const secciones = [
     titulo: "Antes de empezar",
     bloques: [
       { t: "p", x: "Este manual explica, paso a paso y con imágenes, lo que <b>solo el perfil ADMINISTRADOR</b> puede hacer en el <b>Portal de Operaciones de 311 Consultores</b>: medir el desempeño del equipo, administrar las áreas, los usuarios y sus roles, y autorizar las solicitudes del equipo." },
-      { t: "note", k: "info", x: "Las tareas, los reportes, las facturas y el Baúl se usan igual que en el <b>Manual del Editor</b>. Aquí solo se explica lo propio del ADMINISTRADOR." },
+      { t: "note", k: "info", x: "Las tareas, los reportes, las facturas y las Notas se usan igual que en el <b>Manual del Editor</b>. Aquí solo se explica lo propio del ADMINISTRADOR." },
       { t: "h3", x: "Qué puede hacer el ADMINISTRADOR" },
       { t: "bullets", x: [
         "Ver el <b>dashboard de Desempeño</b>: puntualidad, devoluciones, tiempos, carga, comparativos por persona, área, cliente y proyecto, y exportarlo a Excel.",
@@ -327,3 +327,6 @@ aplicarE30(secciones, "admin");
 
 import { aplicarE31 } from "./contenido-e31.mjs";
 aplicarE31(secciones);
+
+import { aplicarE34 } from "./contenido-e34.mjs";
+aplicarE34(secciones, "admin");
