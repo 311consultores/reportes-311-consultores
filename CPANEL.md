@@ -590,6 +590,29 @@ Pulsa **Save** y luego **Restart**. Abre https://reportes.311consultores.com e i
 - **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar. Las columnas nuevas pueden quedarse; el código anterior las ignora.
 - **Manuales:** Editor v3.9, ADMINISTRADOR v2.9 y PROJECT 311 v2.9.
 
+### Evolutivo 32 (17 dic 2026) — Imágenes más livianas y pantalla de Almacenamiento
+- **Sin migración.**
+- Subir `app.zip` (carpeta `app` adentro; se extrae en `reportes311/` para que quede `reportes311/app/server.js`), reiniciar en *Setup Node.js App* (LiteSpeed puede tardar un minuto) y abrir `/api/health`.
+- **Qué incluye:** las imágenes de Revisiones se optimizan en el navegador antes de subirlas (máx. 2160 px; los PNG con transparencia se conservan); aviso al subir videos de más de 30 MB; pantalla *Configuración › Almacenamiento* (solo ADMINISTRADOR) con el uso por módulo y borrado de versiones anteriores del arte de revisiones aprobadas (con motivo, queda en el Log).
+- **Qué probar:** subir una foto pesada en una revisión, un video de más de 30 MB y, en *Almacenamiento*, la limpieza de una revisión aprobada.
+- **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar.
+
+### Evolutivo 33 (19 dic 2026) — Facturas compactas, Notas y se elimina Campañas Meta
+- **Migración nueva:** `20261219120000_evolutivo33a.sql`. **Borra** las tablas `MetaAccount` y `MetaAccess` (los datos de cuentas de Meta importadas se pierden; solo se recuperan con el respaldo de la base).
+  - Para saber si ya se aplicó: `SHOW TABLES LIKE 'MetaAccount';` — si **no** sale ninguna fila, ya está aplicada; no la repitas.
+- Subir `app.zip`, reiniciar y abrir `/api/health`. En *Setup Node.js App* se pueden borrar las variables `META_ACCESS_TOKEN` y `ANTHROPIC_API_KEY`, que ya no se usan.
+- **Qué incluye:** estatus de factura compacto, fecha y hora en dos líneas (Facturas, Documentos y Registro de clientes), columna única «Saldo» con «Abonado» debajo, «?» en cada indicador de Facturas; «Baúl» pasa a **Notas** (`/notas`; `/baul` redirige); **Novedades** pasa a *Configuración*; se **eliminó el módulo Campañas Meta** (y la guía de IA). *Nota histórica:* el Evolutivo 12 (arriba) describe Campañas Meta tal como existió; el módulo ya no forma parte de la aplicación.
+- **Qué probar:** Facturas (etiqueta de estatus, fechas, Saldo, «?»), Documentos y Registros, menú (Notas, Novedades en Configuración, sin Campañas Meta) y que `/baul` lleve a `/notas`.
+- **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar (las tablas de Meta solo regresan restaurando la base).
+
+### Evolutivo 34 (21 dic 2026) — Nueva pantalla de Inicio
+- **Sin migración.**
+- Subir `app.zip`, reiniciar y abrir `/api/health`.
+- **Qué incluye:** «Inicio» como primera opción del menú, con indicadores, listas y accesos rápidos según el perfil; la lista de reportes ahora está en `/reportes`.
+- **Qué probar:** Inicio con cada perfil, que los números abran la pantalla correcta y que «Reportes» y «Volver» desde un reporte lleven a `/reportes`.
+- **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar.
+- **Manuales (32, 33 y 34):** Editor v4.0, ADMINISTRADOR v3.0 y PROJECT 311 v3.0.
+
 ## 10. Respaldos
 
 - Base de datos: cPanel, *Backup*, o un *Cron Job* con `mysqldump`. Descarga una copia fuera del hosting con frecuencia.

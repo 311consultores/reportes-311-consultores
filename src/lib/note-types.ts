@@ -1,4 +1,4 @@
-/** Tipos y colores del Baúl (sin acceso a la base de datos: se usan en el servidor y en el navegador). */
+/** Tipos y colores de Notas (sin acceso a la base de datos: se usan en el servidor y en el navegador). */
 export type NoteItemData = { id: string; text: string; done: boolean };
 
 export type NoteCard = {

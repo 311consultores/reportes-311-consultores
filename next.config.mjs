@@ -19,6 +19,10 @@ const nextConfig = {
       "./node_modules/web-push/**/*",
     ],
   },
+  // El Baúl pasó a llamarse Notas: los enlaces guardados siguen funcionando
+  async redirects() {
+    return [{ source: "/baul", destination: "/notas", permanent: true }];
+  },
   async headers() {
     return [
       {

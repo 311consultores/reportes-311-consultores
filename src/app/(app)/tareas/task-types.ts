@@ -1,6 +1,6 @@
 import type { TaskStatus } from "@prisma/client";
 
-/** Datos para precargar «Nueva tarea» (por ejemplo, al convertir una nota del Baúl en tarea). */
+/** Datos para precargar «Nueva tarea» (por ejemplo, al convertir una nota en tarea). */
 export type TaskPrefill = { title: string; descriptionHtml: string; clientId: string; projectId: string; subtasks: string[] };
 
 /** Área disponible para elegir o filtrar. */

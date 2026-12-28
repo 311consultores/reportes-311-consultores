@@ -7,6 +7,7 @@ import { applyNewArt, deleteAsset, discardNewArt, reopenSlide, resolveComment, s
 import { useDialogs } from "@/components/dialogs";
 import { CopyEditor } from "@/components/copy-editor";
 import { PostSimulator } from "@/components/post-simulator";
+import { prepareUpload } from "@/lib/prepare-upload";
 import { SlideKindPill } from "@/components/slide-kind-pill";
 import { ReviewThumb } from "@/components/review-thumb";
 import { AD_FORMATS, artKind, ART_KIND_LABEL, formatLabel, channelLabel, fmtSec, MAX_ASSETS, MAX_COPY, slideName, REVIEW_STATUS_LABEL, REVIEW_STATUS_STYLE, SLIDE_STATUS_LABEL, SLIDE_STATUS_STYLE } from "@/lib/reviews";
@@ -126,8 +127,12 @@ function SlideReview({ reviewId, client, slide: s, index, round, adjusting, focu
   async function upload(files: FileList | null) {
     if (!files || files.length === 0) return;
     onError(undefined);
-    for (const f of Array.from(files)) {
-      setProgress(`Subiendo ${f.name}…`);
+    let lastNote: string | undefined;
+    for (const raw of Array.from(files)) {
+      setProgress(`Preparando ${raw.name}…`);
+      const { file: f, note } = await prepareUpload(raw);
+      if (note) lastNote = note;
+      setProgress(`Subiendo ${f.name}…${note ? ` (${note})` : ""}`);
       try {
         const res = await fetch(`/api/revisiones/${reviewId}/slides/${s.id}/assets`, { method: "POST", headers: { "content-type": mimeOf(f), "x-file-name": encodeURIComponent(f.name), "x-art-format": isAd ? fmt : "SQUARE" }, body: f });
         const j = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
@@ -137,7 +142,7 @@ function SlideReview({ reviewId, client, slide: s, index, round, adjusting, focu
         break;
       }
     }
-    setProgress(undefined);
+    setProgress(lastNote);
     router.refresh();
   }
 

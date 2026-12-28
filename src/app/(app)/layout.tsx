@@ -54,16 +54,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // Menú por rol: Operación, Administración y (abajo) Configuración
   const groups: NavGroup[] = [
+    { id: "inicio", title: "", items: [{ href: "/", label: "Inicio", icon: "inicio" as const }] },
     {
       id: "operacion",
       title: "Operación",
       items: [
         ...(user.role !== "CLIENTE" ? [{ href: "/tareas", label: "Tareas", icon: "tareas" as const, badge: tasksToReview }] : []),
-        ...(!isProject ? [{ href: "/", label: "Reportes", icon: "reportes" as const, badge: pendingEdits }] : []),
+        ...(!isProject ? [{ href: "/reportes", label: "Reportes", icon: "reportes" as const, badge: pendingEdits }] : []),
         ...([{ href: "/revisiones", label: "Revisiones", icon: "revisiones" as const, badge: reviewBadge }]),
-        ...(user.role !== "CLIENTE" ? [{ href: "/baul", label: "Baúl", icon: "baul" as const }, { href: "/retas", label: "Las Retas", icon: "retas" as const }] : []),
-        ...(user.role === "ADMIN" || user.role === "EDITOR" ? [{ href: "/novedades", label: "Novedades", icon: "novedades" as const, dot: hasNews }] : []),
-        ...(isOps || isProject ? [{ href: "/meta", label: "Campañas Meta", icon: "meta" as const }] : []),
+        ...(user.role !== "CLIENTE" ? [{ href: "/notas", label: "Notas", icon: "notas" as const }, { href: "/retas", label: "Las Retas", icon: "retas" as const }] : []),
         ...(isOps || isProject ? [{ href: "/clientes", label: "Clientes y proyectos", icon: "clientes" as const }] : []),
         ...(isTeam ? [{ href: "/reembolsos", label: "Reembolsos", icon: "reembolsos" as const }] : []),
         ...(isOps ? [{ href: "/registros", label: "Registro de clientes", icon: "registros" as const, badge: pendingRegistrations }] : []),
@@ -93,11 +92,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             { href: "/eliminaciones", label: "Log", icon: "log", badge: pendingDeletions + pendingEdits },
             { href: "/usuarios", label: "Usuarios", icon: "usuarios" },
             { href: "/aplicacion", label: "App y avisos", icon: "app" },
+            { href: "/almacenamiento", label: "Almacenamiento", icon: "almacenamiento" },
+            { href: "/novedades", label: "Novedades", icon: "novedades" as const, dot: hasNews },
           ],
         },
       ]
     : user.role === "EDITOR"
-      ? [{ id: "configuracion", title: "Configuración", items: [{ href: "/usuarios", label: "Usuarios", icon: "usuarios" }, { href: "/aplicacion", label: "App y avisos", icon: "app" }] }]
+      ? [{ id: "configuracion", title: "Configuración", items: [{ href: "/usuarios", label: "Usuarios", icon: "usuarios" }, { href: "/aplicacion", label: "App y avisos", icon: "app" }, { href: "/novedades", label: "Novedades", icon: "novedades" as const, dot: hasNews }] }]
       : isTeam || isProject
         ? [{ id: "configuracion", title: "Configuración", items: [{ href: "/aplicacion", label: "App y avisos", icon: "app" }] }]
         : [];

@@ -86,7 +86,7 @@ export const secciones = [
         "<b>Operación</b>: el grupo del trabajo diario",
         "<b>Tareas</b>: el tablero de tareas del equipo. El globo rojo indica cuántas esperan tu revisión",
         "<b>Reportes</b>: la lista de todos los reportes. El globo rojo indica solicitudes de edición esperando tu respuesta",
-        "<b>Baúl</b>: tus notas privadas",
+        "<b>Notas</b>: tus notas privadas",
         "<b>Clientes y proyectos</b>: alta de clientes, proyectos y datos fiscales",
         "<b>Registro de clientes</b>: registros que los clientes llenan por su cuenta. El globo rojo indica cuántos esperan revisión",
         "<b>Administración</b>: el grupo del dinero",
@@ -654,11 +654,11 @@ export const secciones = [
   },
   {
     id: "baul",
-    titulo: "Baúl: tus notas privadas",
+    titulo: "Notas: tus notas privadas",
     bloques: [
-      { t: "p", x: "El <b>Baúl</b> es un espacio para guardar notas rápidas: ideas, pendientes, datos de un cliente, minutas… Funciona como las notas del celular. Las notas son <b>privadas</b>: solo las ves tú y las personas con quienes decidas compartirlas (ni siquiera el Administrador puede ver las de otros)." },
-      { t: "note", k: "warn", x: "<b>No guardes contraseñas</b> en el Baúl: no tiene una protección especial más allá de la del portal." },
-      { t: "fig", f: "55-baul", c: "El Baúl (datos de ejemplo)", l: [
+      { t: "p", x: "Las <b>Notas</b> son un espacio para guardar notas rápidas: ideas, pendientes, datos de un cliente, minutas… Funciona como las notas del celular. Las notas son <b>privadas</b>: solo las ves tú y las personas con quienes decidas compartirlas (ni siquiera el Administrador puede ver las de otros)." },
+      { t: "note", k: "warn", x: "<b>No guardes contraseñas</b> en las Notas: no tienen una protección especial más allá de la del portal." },
+      { t: "fig", f: "55-baul", c: "Las Notas (datos de ejemplo)", l: [
         "<b>Buscador</b>: busca en todas tus notas (título, texto, listas y etiquetas)",
         "Cuadro para <b>escribir una nota nueva</b>",
         "<b>Compartidas conmigo</b>: notas que otras personas compartieron contigo",
@@ -699,8 +699,8 @@ export const secciones = [
         "<b>Compartir:</b> marca a las personas del equipo con quienes quieres compartir la nota, elige si pueden <b>solo ver</b> o <b>editar</b> y haz clic en <b>Guardar</b>. A cada una le llega un aviso. Quien puede editar cambia el contenido, pero <b>solo tú</b> cambias con quién se comparte, el color, las etiquetas y puedes eliminarla.",
         "<b>Notas que te comparten:</b> aparecen en <b>Compartidas conmigo</b>, con el nombre de quien las compartió. Si ya no quieres verlas, ábrelas y usa «Dejar de ver esta nota».",
         "<b>Recordatorio:</b> elige fecha y hora y haz clic en <b>Guardar recordatorio</b>. A esa hora recibes un aviso en la campanita, en el navegador (si lo activaste) y por correo. El aviso puede tardar hasta una hora en llegar.",
-        "<b>Vincular:</b> elige el cliente, el proyecto o la tarea con el que se relaciona la nota. La nota muestra ese vínculo y, si es una tarea, aparece también dentro de esa tarea en «Notas del Baúl vinculadas» (solo para quien puede ver la nota).",
-        "<b>Convertir en tarea:</b> abre «Nueva tarea» con el título, la descripción, el cliente y el proyecto de la nota ya escritos. Si la nota es una lista, cada elemento pasa a ser una <b>subtarea</b>. La nota original se queda en el Baúl.",
+        "<b>Vincular:</b> elige el cliente, el proyecto o la tarea con el que se relaciona la nota. La nota muestra ese vínculo y, si es una tarea, aparece también dentro de esa tarea en «Notas vinculadas» (solo para quien puede ver la nota).",
+        "<b>Convertir en tarea:</b> abre «Nueva tarea» con el título, la descripción, el cliente y el proyecto de la nota ya escritos. Si la nota es una lista, cada elemento pasa a ser una <b>subtarea</b>. La nota original se queda en las Notas.",
       ] },
     ],
   },
@@ -751,7 +751,7 @@ export const secciones = [
         ["Cambiar las cuentas de «Datos bancarios»", "Administrador", "Copiar los datos cuando los necesites."],
         ["Crear usuarios Editor, Administrador o Cliente", "Administrador", "Tú solo puedes crear usuarios TEAM 311."],
         ["Eliminar un usuario (o editar a un Administrador, Editor o Cliente)", "Administrador", "Si alguien del equipo ya no debe entrar, desactívalo."],
-        ["Ver las notas del Baúl de otra persona", "Nadie", "Las notas son privadas: solo se ven las tuyas y las que te compartan."],
+        ["Ver las Notas de otra persona", "Nadie", "Las notas son privadas: solo se ven las tuyas y las que te compartan."],
         ["Ver el Log (eliminaciones y solicitudes)", "Administrador", "—"],
         ["Cambiar el logo de 311 Consultores o la configuración general", "Administrador", "—"],
         ["Apagar o prender el enlace público de registro", "Administrador", "Compartir el enlace cuando esté activo."],
@@ -805,7 +805,7 @@ export const secciones = [
         ["No me aparece el mensaje para instalar la app.", "Solo sale en celulares y tabletas, y no sale si ya la instalaste o si lo cerraste antes. Las instrucciones están en Configuración › App y avisos."],
         ["Activé las notificaciones pero no me llegan.", "Revisa que el navegador tenga permitidas las notificaciones del sitio y usa «Enviar notificación de prueba» en App y avisos. Recuerda que no se muestran si estás viendo el portal. En iPhone, la app debe estar instalada."],
         ["Una nota que me compartieron no me deja editar.", "Te la compartieron con permiso de «Solo ver». Pídele a quien la compartió que te dé permiso de edición."],
-        ["Eliminé una nota por error.", "Ve a Baúl › Papelera y usa «Restaurar»; se conservan 30 días."],
+        ["Eliminé una nota por error.", "Ve a Notas › Papelera y usa «Restaurar»; se conservan 30 días."],
         ["La pantalla se ve rara o no responde.", "Actualiza la página (tecla <b>F5</b> o el botón circular del navegador). Si sigue igual, cierra sesión, vuelve a entrar y avisa al Administrador con una captura de pantalla de lo que ves."],
       ] },
     ],
@@ -832,7 +832,7 @@ export const secciones = [
         ["Fusión de clientes", "Unir dos clientes repetidos en uno solo, eligiendo qué datos quedan; los proyectos, reportes y facturas pasan al cliente que permanece."],
         ["Pill", "Etiqueta que encapsula un correo escrito en un campo de correos; se quita con su X."],
         ["Responsable del proyecto", "La persona del cliente (nombre y apellido) a cargo de un proyecto."],
-        ["Baúl", "Espacio de notas privadas del portal; se pueden compartir con otras personas del equipo."],
+        ["Notas", "Espacio de notas privadas del portal; se pueden compartir con otras personas del equipo."],
         ["Subtarea", "Renglón de lista de verificación dentro de una tarea, con casilla para marcarlo."],
         ["App instalable", "El portal instalado en tu dispositivo, con ícono propio y pantalla completa."],
         ["Notificación del navegador", "Aviso que aparece en tu dispositivo aunque no tengas el portal abierto."],
@@ -869,7 +869,7 @@ export const secciones = [
         "Registra en <b>Facturas</b> lo que mandaste a cobrar, con su fecha límite.",
         "Cuando entre un pago, haz clic en el estatus del documento y márcalo como <b>pagado</b>.",
         "Revisa las <b>tareas</b> que esperan tu revisión (globo rojo en «Tareas»): acéptalas o devuélvelas con un comentario. Asigna las tareas nuevas del equipo.",
-        "Si te sirve, apunta pendientes o ideas en el <b>Baúl</b> y usa los recordatorios para que el portal te avise.",
+        "Si te sirve, apunta pendientes o ideas en las <b>Notas</b> y usa los recordatorios para que el portal te avise.",
         "Cierra sesión al terminar.",
       ] },
       { t: "note", k: "tip", x: "¿Tienes una duda que este manual no resuelve? Anota qué estabas haciendo, toma una captura de pantalla de lo que ves y pregúntale al Administrador. Mientras más detalle, más rápido se resuelve." },
@@ -908,3 +908,6 @@ aplicarE30(secciones, "editor");
 
 import { aplicarE31 } from "./contenido-e31.mjs";
 aplicarE31(secciones);
+
+import { aplicarE34 } from "./contenido-e34.mjs";
+aplicarE34(secciones, "editor");

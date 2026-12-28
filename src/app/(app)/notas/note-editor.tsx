@@ -172,7 +172,7 @@ export function NoteEditor({ note, data, onClose }: { note: NoteCard; data: Baul
       )}
       {panel === "labels" && (
         <div className="space-y-1.5">
-          {data.labels.length === 0 && <p className="text-sm text-zinc-500">Aún no tienes etiquetas. Créalas en el panel lateral del Baúl.</p>}
+          {data.labels.length === 0 && <p className="text-sm text-zinc-500">Aún no tienes etiquetas. Créalas en el panel lateral de Notas.</p>}
           {data.labels.map((l) => (
             <label key={l.id} className="flex cursor-pointer items-center gap-2 text-sm">
               <input type="checkbox" className="h-4 w-4 accent-[#007AFF]" checked={labelIds.includes(l.id)} onChange={(e) => { const next = e.target.checked ? [...labelIds, l.id] : labelIds.filter((x) => x !== l.id); setLabelIds(next); void owner(() => setNoteLabels(note.id, next)); }} />

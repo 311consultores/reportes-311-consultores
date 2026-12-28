@@ -63,7 +63,7 @@ export function ReportActions({
           targetId={reportId}
           isAdmin={isAdmin}
           alreadyPending={deletionPending}
-          onExecuted={() => router.push("/")}
+          onExecuted={() => router.push("/reportes")}
           label="Solicitar eliminación del reporte"
         />
       )}

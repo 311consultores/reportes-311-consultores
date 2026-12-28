@@ -51,7 +51,7 @@ export async function createNote(input: NoteInput): Promise<Result> {
       labels: { create: labelIds.map((labelId) => ({ labelId })) },
     },
   });
-  revalidatePath("/baul");
+  revalidatePath("/notas");
   return { ok: true, id: note.id };
 }
 
@@ -111,7 +111,7 @@ export async function updateNote(id: string, patch: NotePatch): Promise<Result> 
       if (items.length) await tx.noteItem.createMany({ data: items.map((i, position) => ({ ...i, noteId: id, position })) });
     }
   });
-  revalidatePath("/baul");
+  revalidatePath("/notas");
   return { ok: true };
 }
 
@@ -129,7 +129,7 @@ export async function setNoteFlags(id: string, flags: { pinned?: boolean; archiv
     where: { id },
     data: { ...(flags.pinned !== undefined ? { pinned: flags.pinned } : {}), ...(flags.archived !== undefined ? { archivedAt: flags.archived ? new Date() : null, ...(flags.archived ? { pinned: false } : {}) } : {}) },
   });
-  revalidatePath("/baul");
+  revalidatePath("/notas");
   return { ok: true };
 }
 
@@ -138,7 +138,7 @@ export async function trashNote(id: string): Promise<Result> {
   const o = await ownerOnly(id);
   if (!o) return { error: "La nota no existe" };
   await prisma.note.update({ where: { id }, data: { trashedAt: new Date(), pinned: false } });
-  revalidatePath("/baul");
+  revalidatePath("/notas");
   return { ok: true };
 }
 
@@ -146,7 +146,7 @@ export async function restoreNote(id: string): Promise<Result> {
   const o = await ownerOnly(id);
   if (!o) return { error: "La nota no existe" };
   await prisma.note.update({ where: { id }, data: { trashedAt: null } });
-  revalidatePath("/baul");
+  revalidatePath("/notas");
   return { ok: true };
 }
 
@@ -155,14 +155,14 @@ export async function deleteNoteForever(id: string): Promise<Result> {
   const o = await ownerOnly(id);
   if (!o || !o.note.trashedAt) return { error: "La nota no está en la papelera" };
   await prisma.note.delete({ where: { id } });
-  revalidatePath("/baul");
+  revalidatePath("/notas");
   return { ok: true };
 }
 
 export async function emptyTrash(): Promise<Result> {
   const user = await staff();
   await prisma.note.deleteMany({ where: { ownerId: user.id, trashedAt: { not: null } } });
-  revalidatePath("/baul");
+  revalidatePath("/notas");
   return { ok: true };
 }
 
@@ -182,14 +182,14 @@ export async function createLabel(name: string): Promise<Result> {
   const exists = await prisma.noteLabel.findFirst({ where: { ownerId: user.id, name: n } });
   if (exists) return { ok: true, id: exists.id };
   const l = await prisma.noteLabel.create({ data: { ownerId: user.id, name: n } });
-  revalidatePath("/baul");
+  revalidatePath("/notas");
   return { ok: true, id: l.id };
 }
 
 export async function deleteLabel(id: string): Promise<Result> {
   const user = await staff();
   await prisma.noteLabel.deleteMany({ where: { id, ownerId: user.id } });
-  revalidatePath("/baul");
+  revalidatePath("/notas");
   return { ok: true };
 }
 
@@ -201,7 +201,7 @@ export async function setNoteLabels(id: string, labelIds: string[]): Promise<Res
     prisma.noteLabelLink.deleteMany({ where: { noteId: id } }),
     prisma.noteLabelLink.createMany({ data: valid.map((labelId) => ({ noteId: id, labelId })) }),
   ]);
-  revalidatePath("/baul");
+  revalidatePath("/notas");
   return { ok: true };
 }
 
@@ -221,9 +221,9 @@ export async function shareNote(id: string, shares: { userId: string; canEdit: b
   ]);
   const added = targets.map((t) => t.id).filter((u) => !before.has(u));
   if (added.length) {
-    await notifyUsers(added, { actorId: o.user.id, kind: "NOTE_SHARED", title: `${o.user.name} compartió una nota contigo`, body: o.note.title || "Nota sin título", link: `/baul?nota=${id}` });
+    await notifyUsers(added, { actorId: o.user.id, kind: "NOTE_SHARED", title: `${o.user.name} compartió una nota contigo`, body: o.note.title || "Nota sin título", link: `/notas?nota=${id}` });
   }
-  revalidatePath("/baul");
+  revalidatePath("/notas");
   return { ok: true };
 }
 
@@ -231,6 +231,6 @@ export async function shareNote(id: string, shares: { userId: string; canEdit: b
 export async function leaveNote(id: string): Promise<Result> {
   const user = await staff();
   await prisma.noteShare.deleteMany({ where: { noteId: id, userId: user.id } });
-  revalidatePath("/baul");
+  revalidatePath("/notas");
   return { ok: true };
 }

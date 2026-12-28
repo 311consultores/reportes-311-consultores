@@ -16,7 +16,7 @@ export const secciones = [
         "<b>Editar</b> cualquier tarea: nombre, fecha de entrega, descripción, personas, subtareas y recursos.",
         "<b>Mover</b> las tareas a cualquier fase, <b>aceptar</b> las que están «Para revisar» o devolverlas con un comentario.",
         "Conversar en el <b>chat</b> de cada tarea, con formato, emojis, GIF y archivos.",
-        "Guardar tus notas privadas en el <b>Baúl</b> y convertirlas en tareas.",
+        "Guardar tus notas privadas en las <b>Notas</b> y convertirlas en tareas.",
         "Consultar <b>Clientes y proyectos</b> (solo lectura) para elegirlos al crear tareas.",
         "Tener tu <b>perfil</b> con foto y cumpleaños, y recibir avisos en la campanita, el correo y el navegador o celular.",
       ] },
@@ -28,7 +28,7 @@ export const secciones = [
         ["Subtarea", "Un renglón de una lista de verificación dentro de la tarea, con su casilla para marcar cuando se hace."],
         ["Recurso", "Un enlace (por ejemplo, una carpeta de Drive) que ayuda a hacer la tarea."],
         ["Aceptar", "Dar por buena una tarea que quedó «Para revisar»: pasa a TERMINADA."],
-        ["Baúl", "Tu espacio de notas privadas, estilo Google Keep."],
+        ["Notas", "Tu espacio de notas privadas, estilo Google Keep."],
       ] },
     ],
   },
@@ -51,7 +51,7 @@ export const secciones = [
       { t: "p", x: "El menú está a la izquierda. Tu menú es corto a propósito: solo incluye lo que usas." },
       { t: "fig", f: "project/p01-menu", c: "Menú del perfil PROJECT 311", max: 34, l: [
         "<b>Tareas</b>: el tablero de tareas. El globito rojo indica cuántas están «Para revisar».",
-        "<b>Baúl</b>: tus notas privadas.",
+        "<b>Notas</b>: tus notas privadas.",
         "<b>Clientes y proyectos</b>: consulta de clientes y proyectos (solo lectura).",
         "<b>App y avisos</b>: instalar la app y activar las notificaciones.",
         "Tu nombre y foto: abre <b>Mi perfil</b>.",
@@ -170,9 +170,9 @@ export const secciones = [
   },
   {
     id: "baul",
-    titulo: "El Baúl: tus notas privadas",
+    titulo: "Las Notas: tus notas privadas",
     bloques: [
-      { t: "p", x: "El <b>Baúl</b> funciona como las notas de Google Keep y es <b>privado</b>: solo tú ves tus notas (ni siquiera el Administrador puede ver las ajenas). Si quieres que otra persona vea una nota, la compartes con ella." },
+      { t: "p", x: "Las <b>Notas</b> funcionan como las notas de Google Keep y son <b>privadas</b>: solo tú ves tus notas (ni siquiera el Administrador puede ver las ajenas). Si quieres que otra persona vea una nota, la compartes con ella." },
       { t: "bullets", x: [
         "<b>Crear</b>: haz clic en «Escribe una nota…». Puede ser texto con formato o una <b>lista con casillas</b>.",
         "<b>Color</b> pastel, <b>fijar</b> arriba y <b>reordenar</b> arrastrando.",
@@ -183,7 +183,7 @@ export const secciones = [
         "<b>Convertir en tarea</b>: abre «Nueva tarea» ya con el título y la descripción de la nota; los elementos de una lista pasan a ser <b>subtareas</b>.",
         "<b>Archivar</b> y <b>papelera</b> (30 días antes de borrarse definitivamente).",
       ] },
-      { t: "note", k: "warn", x: "No guardes contraseñas en el Baúl." },
+      { t: "note", k: "warn", x: "No guardes contraseñas en las Notas." },
     ],
   },
   {
@@ -198,7 +198,7 @@ export const secciones = [
         "Guardar.",
       ] },
       { t: "h3", x: "Avisos" },
-      { t: "p", x: "La <b>campana</b> reúne los avisos de tareas: nuevas, listas para revisar, devueltas, aceptadas, mensajes, por vencer y vencidas, además de lo que se comparte contigo en el Baúl. Solo recibes avisos relacionados con <b>tareas</b>: no te llegan los de reportes, registros de clientes ni facturas." },
+      { t: "p", x: "La <b>campana</b> reúne los avisos de tareas: nuevas, listas para revisar, devueltas, aceptadas, mensajes, por vencer y vencidas, además de lo que se comparte contigo en las Notas. Solo recibes avisos relacionados con <b>tareas</b>: no te llegan los de reportes, registros de clientes ni facturas." },
       { t: "h3", x: "Instalar la app y activar notificaciones" },
       { t: "p", x: "En <b>App y avisos</b> (menú, Configuración) puedes instalar el portal como app en tu celular o computadora y activar las <b>notificaciones del navegador</b> en ese dispositivo, eligiendo qué tipos quieres recibir." },
       { t: "steps", x: [
@@ -247,7 +247,7 @@ export const secciones = [
         ["Devolver", "De PARA REVISAR a EN PROCESO con comentario."],
         ["Pedir que se elimine", "<b>Solicitar eliminación</b> dentro de la tarea."],
         ["Buscar", "Escribir 2 letras o más en el buscador de Tareas."],
-        ["Convertir una nota en tarea", "Baúl → abrir la nota → <b>Convertir en tarea</b>."],
+        ["Convertir una nota en tarea", "Notas → abrir la nota → <b>Convertir en tarea</b>."],
       ] },
     ],
   },
@@ -284,3 +284,6 @@ aplicarE30(secciones, "project");
 
 import { aplicarE31 } from "./contenido-e31.mjs";
 aplicarE31(secciones);
+
+import { aplicarE34 } from "./contenido-e34.mjs";
+aplicarE34(secciones, "project");

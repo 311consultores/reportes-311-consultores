@@ -419,9 +419,9 @@ export function tareasVencidasEmail(p: { forName: string | null; items: TareaVen
 }
 
 
-/** Recordatorio de una nota del Baúl. */
+/** Recordatorio de una nota. */
 export function notaRecordatorioEmail(p: { title: string; snippet: string; link: string; withLogo: boolean }) {
-  const subject = `⏰ Recordatorio: ${p.title || "Nota del Baúl"}`;
+  const subject = `⏰ Recordatorio: ${p.title || "Nota"}`;
   const text = [`Recordatorio de tu nota «${p.title || "sin título"}»:`, "", p.snippet, "", p.link].join("\n");
   const html = shell(
     `<p style="margin:0 0 16px;">⏰ Recordatorio de tu nota <strong>${esc(p.title || "sin título")}</strong>:</p>
