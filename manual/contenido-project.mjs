@@ -290,3 +290,6 @@ aplicarE34(secciones, "project");
 
 import { aplicarE35 } from "./contenido-e35.mjs";
 aplicarE35(secciones, "project");
+
+import { aplicarE36 } from "./contenido-e36.mjs";
+aplicarE36(secciones);
