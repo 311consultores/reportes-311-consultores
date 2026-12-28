@@ -621,6 +621,15 @@ Pulsa **Save** y luego **Restart**. Abre https://reportes.311consultores.com e i
 - **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar.
 - **Manuales:** Editor v4.1, ADMINISTRADOR v3.1 y PROJECT 311 v3.1.
 
+### Evolutivo 36 (29 dic 2026) — Tablas unificadas y vistas guardadas
+- **Migración nueva:** `20261229120000_evolutivo36a.sql` (en `database/migraciones/`). Se corre en phpMyAdmin → pestaña SQL. Solo CREA la tabla `SavedView`; no toca ningún dato.
+  - Para saber si ya se aplicó: `SHOW TABLES LIKE 'SavedView';` — si sale una fila, ya está aplicada; no la repitas.
+- Subir `app.zip` (carpeta `app` adentro; se extrae en `reportes311/` para que quede `reportes311/app/server.js`), reiniciar en *Setup Node.js App* (LiteSpeed puede tardar un minuto) y abrir `/api/health`.
+- **Qué incluye:** estilo común en todas las tablas (encabezado fijo, texto largo con «…», tarjetas en celular); barra con *Columnas*, *Compacto* y *Vistas*; filtros activos como etiquetas con conteo de resultados; vistas guardadas personales (hasta 20 por pantalla).
+- **Qué probar:** en Facturas, aplicar un filtro, guardar una vista, abrirla y borrarla; ocultar una columna y recargar; modo compacto; encabezado fijo en una lista larga; y las tarjetas en celular en Facturas y Reportes.
+- **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar. La tabla nueva puede quedarse; el código anterior la ignora.
+- **Manuales:** Editor v4.2, ADMINISTRADOR v3.2 y PROJECT 311 v3.2.
+
 ## 10. Respaldos
 
 - Base de datos: cPanel, *Backup*, o un *Cron Job* con `mysqldump`. Descarga una copia fuera del hosting con frecuencia.

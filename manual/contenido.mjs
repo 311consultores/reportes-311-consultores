@@ -914,3 +914,6 @@ aplicarE34(secciones, "editor");
 
 import { aplicarE35 } from "./contenido-e35.mjs";
 aplicarE35(secciones, "editor");
+
+import { aplicarE36 } from "./contenido-e36.mjs";
+aplicarE36(secciones);
