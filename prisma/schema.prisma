@@ -48,6 +48,7 @@ model User {
   reimbursements      Reimbursement[]      @relation("ReimbursementRequester")
   weeklyPay           Decimal?             @db.Decimal(12, 2) // sueldo semanal (nómina); solo lo ve y edita el ADMIN
   auditLogs           AuditLog[]
+  savedViews          SavedView[]
   clientAccess        ClientUser[]
   theme               String?              @db.VarChar(10) // "light" | "dark"; null = automático según el sistema
   passwordResets      PasswordReset[]
@@ -1190,4 +1191,17 @@ model BirthdayMessage {
   createdAt  DateTime @default(now())
 
   @@index([toUserId, year])
+}
+
+// Vistas guardadas de las listas (Evolutivo 36): combinación de filtros con nombre, personal de cada usuario
+model SavedView {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  path      String   @db.VarChar(120) // pantalla, p. ej. /facturas
+  name      String   @db.VarChar(60)
+  query     String   @db.VarChar(500) // filtros en formato de dirección (estado=VENCIDA&mes=2026-12)
+  createdAt DateTime @default(now())
+
+  @@index([userId, path])
 }

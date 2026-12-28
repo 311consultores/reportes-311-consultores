@@ -2,6 +2,13 @@
 export type ChangeEntry = { id: string; date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: "e36", date: "2026-12-29", title: "Tablas unificadas y vistas guardadas", items: [
+    "Todas las listas del sistema (reportes, facturas, documentos, registros, usuarios, log, finanzas, desempeño y las listas de tareas) comparten el mismo estilo: el encabezado se queda fijo al bajar y el texto muy largo se corta con «…» y se lee completo al pasar el cursor.",
+    "Nuevo selector de «Columnas» para mostrar u ocultar las que no uses (se recuerda por pantalla) y modo «Compacto» con menos espacio entre filas (se recuerda).",
+    "Los filtros activos aparecen como etiquetas (por ejemplo «Estado: Vencida ✕») que se quitan con un clic, con «Limpiar todo» y el conteo de resultados. Si no hay resultados, la pantalla lo avisa y te ayuda a quitar los filtros.",
+    "Nuevas «Vistas»: guarda una combinación de filtros con un nombre (por ejemplo «Vencidas de este mes») y ábrela con un clic. Son personales: solo tú las ves.",
+    "En celular, las filas de las tablas se ven como tarjetas, con el dato principal arriba y cada dato con su nombre, en lugar de una tabla que se corta de lado.",
+  ] },
   { id: "e35", date: "2026-12-28", title: "Buscador, menú más ágil y barra inferior en celular", items: [
     "Nuevo buscador global: se abre con ⌘K (Ctrl+K en Windows) o con el botón «Buscar». Encuentra reportes, clientes, proyectos, tareas, revisiones, facturas y notas según lo que tu perfil puede ver, y ofrece atajos como «Ir a Facturas» o «Nuevo reporte». El cliente solo busca en sus propios reportes, revisiones y facturas.",
     "Menú más corto: las opciones menos usadas están bajo «Más» dentro de su grupo. Ahora los grupos pueden estar abiertos a la vez y el menú recuerda cuáles dejaste abiertos.",

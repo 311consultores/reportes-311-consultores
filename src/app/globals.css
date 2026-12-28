@@ -154,3 +154,27 @@ th[data-sortable][aria-sort="descending"]::after { content: "↓"; opacity: 1; c
 .bday-confetti i { position: absolute; top: -10%; font-style: normal; opacity: 0.85; animation: bday-fall 6s linear infinite; }
 @keyframes bday-fall { 0% { transform: translateY(0) rotate(0deg); opacity: 0; } 10% { opacity: 0.9; } 100% { transform: translateY(340px) rotate(240deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .bday-confetti i { animation: none; top: 8%; } }
+
+/* Tablas unificadas (Evolutivo 36): encabezado fijo, texto largo con «…», modo compacto y tarjetas en celular */
+@layer components {
+  table[data-tid] thead th { @apply sticky top-14 z-[1] bg-white dark:bg-[#1C1C1E]; }
+  table[data-tid][data-wrap] thead th { top: 0; }
+  .tbl-scroll { max-height: calc(100vh - 13rem); overflow: auto; }
+  td.tbl-cut { max-width: 20rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (min-width: 1024px) {
+  table[data-tid]:not([data-wrap]) thead th { top: 0; }
+}
+html[data-density="compact"] main table[data-tid] :is(th, td) { padding-top: 0.375rem !important; padding-bottom: 0.375rem !important; }
+html[data-density="compact"] main table[data-tid] td { font-size: 0.8125rem; }
+@media (max-width: 767px) {
+  .tbl-scroll { max-height: none; }
+  table[data-tid][data-cards], table[data-tid][data-cards] tbody { display: block; width: 100%; }
+  table[data-tid][data-cards] thead { display: none; }
+  table[data-tid][data-cards] tr { display: block; padding: 0.75rem 1rem; border-bottom: 1px solid rgb(128 128 128 / 0.18); }
+  table[data-tid][data-cards] td { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.2rem 0 !important; text-align: right; max-width: none; white-space: normal; }
+  table[data-tid][data-cards] td::before { color: #71717a; font-size: 0.75rem; text-align: left; flex-shrink: 0; }
+  table[data-tid][data-cards] td:first-child { display: block; text-align: left; font-weight: 600; font-size: 1rem; }
+  table[data-tid][data-cards] td[colspan] { display: block; text-align: center; }
+  td.tbl-cut { white-space: normal; overflow: visible; max-width: none; }
+}

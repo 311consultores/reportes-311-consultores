@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { ScrollToTop } from "@/components/scroll-to-top";
 import { CommandPalette, SearchButton, type Shortcut } from "@/components/command-palette";
 import { BreadcrumbProvider, Breadcrumbs } from "@/components/breadcrumbs";
+import { ListTools } from "@/components/list-tools";
 
 const ICONS = { inicio: Home, notas: StickyNote, app: Smartphone, tareas: KanbanSquare, reportes: FileText, clientes: Building2, registros: UserPlus, facturas: Receipt, finanzas: Wallet, desempeno: Gauge, retas: Gamepad2, documentos: FileSignature, revisiones: Presentation, reembolsos: HandCoins, general: Settings, log: ScrollText, usuarios: Users, novedades: Sparkles, almacenamiento: HardDrive };
 export type IconName = keyof typeof ICONS;
@@ -203,6 +204,7 @@ export function AppShell({
             <Breadcrumbs />
             <div className="hidden shrink-0 lg:block lg:w-64"><SearchButton /></div>
           </div>
+          <Suspense fallback={null}><ListTools /></Suspense>
           {children}
         </main>
 
