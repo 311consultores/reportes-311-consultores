@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BreadcrumbLabel } from "@/components/breadcrumbs";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -17,7 +18,7 @@ export default async function RegistroReviewPage({ params }: { params: Promise<{
 
   return (
     <div className="max-w-3xl space-y-6">
-      <Link href="/registros" className="btn-outline inline-flex"><ArrowLeft size={16} /> Registros</Link>
+      <BreadcrumbLabel text={reg.companyName} />
       <h1 className="page-title">{reg.companyName}</h1>
 
       {reg.status !== "PENDIENTE" ? (

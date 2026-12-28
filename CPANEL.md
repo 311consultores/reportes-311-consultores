@@ -613,6 +613,14 @@ Pulsa **Save** y luego **Restart**. Abre https://reportes.311consultores.com e i
 - **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar.
 - **Manuales (32, 33 y 34):** Editor v4.0, ADMINISTRADOR v3.0 y PROJECT 311 v3.0.
 
+### Evolutivo 35 (28 dic 2026) — Buscador global, menú ágil y barra inferior en celular
+- **Sin migración.**
+- Subir `app.zip` (carpeta `app` adentro; se extrae en `reportes311/` para que quede `reportes311/app/server.js`), reiniciar en *Setup Node.js App* (LiteSpeed puede tardar un minuto) y abrir `/api/health`.
+- **Qué incluye:** buscador global (⌘K / Ctrl+K) de reportes, clientes, proyectos, tareas, revisiones, facturas y notas según el perfil (el cliente, solo lo suyo) con atajos; opciones poco usadas bajo «Más»; grupos del menú que se recuerdan y pueden estar abiertos a la vez; menú contraíble a íconos; migas de pan en pantallas internas (sustituyen los botones «Volver»); barra inferior en celular con globitos de pendientes.
+- **Qué probar:** el buscador con un folio, un cliente y una factura (y con un usuario cliente); dos grupos abiertos a la vez tras recargar; menú contraído; migas de pan en reporte, revisión, factura, documento y registro; la barra inferior y «Más» en celular.
+- **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar.
+- **Manuales:** Editor v4.1, ADMINISTRADOR v3.1 y PROJECT 311 v3.1.
+
 ## 10. Respaldos
 
 - Base de datos: cPanel, *Backup*, o un *Cron Job* con `mysqldump`. Descarga una copia fuera del hosting con frecuencia.

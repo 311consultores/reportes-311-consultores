@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { BreadcrumbLabel } from "@/components/breadcrumbs";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -120,9 +121,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="max-w-4xl space-y-6">
-      <Link href="/reportes" className="btn-outline inline-flex">
-        <ArrowLeft size={16} /> Reportes
-      </Link>
+      <BreadcrumbLabel text={report.folio} />
 
       <div className="card space-y-3">
         {(hasLogo311 || report.client.logoUrl) && (
