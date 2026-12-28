@@ -4,6 +4,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { duplicateReview } from "@/app/actions/reviews";
 import { useDialogs } from "@/components/dialogs";
+import { Notice } from "@/components/toaster";
 
 /** Crea un borrador nuevo con los textos, tipos y canales de otra revisión (sin arte ni fechas). */
 export function DuplicateReviewButton({ id, label = "Duplicar revisión", icon }: { id: string; label?: string; icon?: ReactNode }) {
@@ -21,7 +22,7 @@ export function DuplicateReviewButton({ id, label = "Duplicar revisión", icon }
           router.push(`/revisiones/${r.id}`);
         });
       }}>{icon} {pending ? "Duplicando…" : label}</button>
-      {err && <span className="text-xs text-destructive">{err}</span>}
+      <Notice error={err} />
     </>
   );
 }

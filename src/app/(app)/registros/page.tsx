@@ -1,4 +1,6 @@
 import { DateTimeCell } from "@/components/date-time-cell";
+import { EmptyRow } from "@/components/empty-state";
+import { pill } from "@/lib/tone";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
@@ -49,7 +51,7 @@ export default async function RegistrosPage() {
                 </tr>
               ))}
               {pending.length === 0 && (
-                <tr><td colSpan={5} className="td py-8 text-center text-zinc-500">No hay registros pendientes</td></tr>
+                <EmptyRow colSpan={5} title="No hay registros pendientes" hint="Cuando un cliente llene su formulario de registro aparecerá aquí para revisarlo." />
               )}
             </tbody>
           </table>
@@ -69,13 +71,7 @@ export default async function RegistrosPage() {
                   <td className="td">{r.reviewedAt ? <DateTimeCell date={r.reviewedAt} /> : "—"}</td>
                   <td className="td font-medium">{r.companyName}</td>
                   <td className="td">
-                    <span
-                      className={
-                        r.status === "APROBADO"
-                          ? "rounded-full bg-[#34C759]/15 px-3 py-1 text-xs font-medium text-[#248A3D] dark:text-[#30D158]"
-                          : "rounded-full bg-[#FF3B30]/10 px-3 py-1 text-xs font-medium text-[#D70015] dark:text-[#FF453A]"
-                      }
-                    >
+                    <span className={pill(r.status === "APROBADO" ? "ok" : "danger")}>
                       {r.status === "APROBADO" ? "Aprobado" : "Rechazado"}
                     </span>
                   </td>
@@ -84,7 +80,7 @@ export default async function RegistrosPage() {
                 </tr>
               ))}
               {history.length === 0 && (
-                <tr><td colSpan={5} className="td py-8 text-center text-zinc-500">Aún no hay registros atendidos</td></tr>
+                <EmptyRow colSpan={5} title="Aún no hay registros atendidos" hint="Aquí quedan los registros aprobados o rechazados." />
               )}
             </tbody>
           </table>

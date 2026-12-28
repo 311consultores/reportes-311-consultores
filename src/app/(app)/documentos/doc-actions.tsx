@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Copy, Trash2 } from "lucide-react";
 import { deleteDraft, duplicateDocument } from "@/app/actions/documents";
 import { useDialogs } from "@/components/dialogs";
+import { Notice } from "@/components/toaster";
 
 /** Duplicar (hacer una nueva versión) y eliminar borradores que nunca se enviaron. */
 export function DocActions({ id, draft, canDelete }: { id: string; draft: boolean; canDelete: boolean }) {
@@ -29,7 +30,7 @@ export function DocActions({ id, draft, canDelete }: { id: string; draft: boolea
           <Trash2 size={15} /> Eliminar borrador
         </button>
       )}
-      {error && <span className="text-xs text-destructive">{error}</span>}
+      <Notice error={error} />
     </>
   );
 }

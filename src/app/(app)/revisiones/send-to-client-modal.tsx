@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { MessageCircle, Send } from "lucide-react";
 import { getSendInfo, sendToClient } from "@/app/actions/reviews";
 import { Modal } from "@/components/modal";
+import { Notice } from "@/components/toaster";
 
 /**
  * Aviso para devolver los ajustes al cliente: «Enviar al cliente» (cambia la revisión y le llega un correo) y
@@ -47,7 +48,7 @@ export function SendToClientModal({ reviewId, open, onClose }: { reviewId: strin
 
   return (
     <Modal open={open} onClose={onClose} title={sent ? "¡Ajustes enviados al cliente!" : "¡Todos los ajustes están listos!"} subtitle={info?.title}>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <Notice error={error} />
       {!info && !error && <p className="meta">Cargando…</p>}
       {info && !sent && (
         <>

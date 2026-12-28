@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { TONE } from "@/lib/tone";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarClock, CalendarDays, FileSpreadsheet, ChevronsDownUp, ChevronsLeft, ChevronsUpDown, Clock, Gift, History, KanbanSquare, Lock, Plus, Search, Wand2, X } from "lucide-react";
@@ -389,7 +390,7 @@ export function TaskBoard({ tasks, role, meId, clients, team, areas, openId, his
                           {t.assignees.slice(0, 4).map((a) => <Avatar key={a.id} name={a.name} userId={a.id} photoKey={a.photoUrl} size={26} />)}
                           {t.assignees.length > 4 && <span className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-full bg-zinc-200 text-[10px] font-semibold dark:bg-zinc-700">+{t.assignees.length - 4}</span>}
                         </span>
-                        <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", st === "overdue" ? "bg-[#FF3B30]/10 text-[#D70015] dark:text-[#FF453A]" : st === "soon" ? "bg-[#FF9500]/15 text-[#B25E00] dark:text-[#FFB340]" : "bg-black/5 text-zinc-600 dark:bg-white/10 dark:text-zinc-300")}>
+                        <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", st === "overdue" ? TONE.danger : st === "soon" ? TONE.warn : TONE.neutral)}>
                           {t.waiting ? `Plazo: ${waitLabel(t.waitDays, t.waitHours)}` : t.dueAt ? <>{st === "overdue" ? "Vencida · " : st === "soon" ? "Por vencer · " : ""}{formatMx(t.dueAt)}</> : "Sin fecha"}
                         </span>
                       </div>

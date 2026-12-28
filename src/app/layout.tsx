@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth";
 import { DialogProvider } from "@/components/dialogs";
+import { Toaster } from "@/components/toaster";
 
 export const metadata: Metadata = {
   title: "Portal de Operaciones",
@@ -22,6 +23,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="es" data-theme={theme}>
       <body>
         <DialogProvider>{children}</DialogProvider>
+        <Toaster />
       </body>
     </html>
   );

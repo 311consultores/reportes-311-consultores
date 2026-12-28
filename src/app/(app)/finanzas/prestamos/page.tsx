@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PILL, TONE } from "@/lib/tone";
 import { Plus } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { fmtDate, formatCents, todayMx } from "@/lib/finance";
@@ -11,9 +12,9 @@ import { LoanForm, type LoanPrefill } from "./loan-form";
 import { PaymentForm } from "./payment-form";
 
 const STATUS_STYLE: Record<LoanStatus, string> = {
-  VIGENTE: "bg-[#FF9500]/15 text-[#B25E00] dark:text-[#FFB340]",
-  PAGADO: "bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]",
-  ANULADO: "bg-zinc-500/15 text-zinc-600 dark:text-zinc-300",
+  VIGENTE: TONE.warn,
+  PAGADO: TONE.ok,
+  ANULADO: TONE.neutral,
 };
 const STATUS_LABEL: Record<LoanStatus, string> = { VIGENTE: "Vigente", PAGADO: "Pagado", ANULADO: "Anulado" };
 
@@ -43,7 +44,7 @@ function LoanCard({ loan, today, openPayment }: { loan: LoanView; today: string;
           <p className="text-xs text-zinc-500">Salió de: {from}{loan.alreadyDeducted ? " · el dinero ya había salido de las cajas antes de registrarlo" : ""}</p>
         </div>
         <div className="flex items-center gap-3">
-          <span className={cn("rounded-full px-3 py-1 text-xs font-medium", STATUS_STYLE[loan.status])}>{STATUS_LABEL[loan.status]}</span>
+          <span className={cn(PILL, STATUS_STYLE[loan.status])}>{STATUS_LABEL[loan.status]}</span>
           {!loan.voided && <VoidButton id={loan.id} what="loan" />}
         </div>
       </div>

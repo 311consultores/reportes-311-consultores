@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { saveProject, type ProjectInfo } from "@/app/actions/admin";
 import { EmailPills } from "@/components/email-pills";
 import { Modal } from "@/components/modal";
+import { Notice } from "@/components/toaster";
 
 /**
  * Crear o editar un proyecto sin salir de la pantalla. Sin `project` crea uno nuevo (los correos del cliente vienen sugeridos);
@@ -57,7 +58,7 @@ export function ProjectModal({ open, onClose, client, project, onSaved }: {
           <EmailPills name="projectEmails" defaultValue={emails} onChange={setEmails} />
           {!project && <p className="mt-1 text-xs text-zinc-500">Se sugieren los correos del cliente; puedes quitarlos o agregar otros. Si coinciden, el reporte se envía una sola vez.</p>}
         </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        <Notice error={error} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-outline" onClick={onClose}>Cancelar</button>
           <button type="button" className="btn" disabled={busy || name.trim().length < 2} onClick={submit}>{busy ? "Guardando…" : project ? "Guardar cambios" : "Crear proyecto"}</button>

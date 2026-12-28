@@ -80,7 +80,7 @@ export default async function BoxHistoryPage({ params, searchParams }: { params:
           <label className="label" htmlFor="mes">Mes</label>
           <input id="mes" name="mes" type="month" defaultValue={mes} className="input" />
         </div>
-        <button className="btn" type="submit">Ver mes</button>
+        <button className="btn-outline" type="submit">Ver mes</button>
         <Link href={`/finanzas/caja/${box}?mes=todos`} className="btn-outline">Todo el historial</Link>
       </form>
 

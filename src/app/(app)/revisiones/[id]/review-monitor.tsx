@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { SendToClientModal } from "../send-to-client-modal";
 import { DuplicateReviewButton } from "../duplicate-review-button";
 import type { CommentData, ReviewData, SlideData } from "./types";
+import { Notice } from "@/components/toaster";
 
 const when = (iso: string) => new Date(iso).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 const MIME_BY_EXT: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime" };
@@ -82,7 +83,7 @@ export function ReviewMonitor({ data, team, focusSlide, cm = false, canDuplicate
           <button type="button" className="btn" onClick={() => setSendOpen(true)}><Send size={16} /> Enviar al cliente</button>
         </section>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <Notice error={error} />
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight">Slides</h2>

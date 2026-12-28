@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { toast } from "@/lib/toast";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Bold, ChevronDown, ChevronUp, GripVertical, Italic, List, ListOrdered, Pencil, Trash2 } from "lucide-react";
@@ -53,8 +54,15 @@ export function TaskEditor({
 }) {
   const { confirm } = useDialogs();
   const [state, setState] = useState<SaveState>("idle");
+  const [savedAt, setSavedAt] = useState<number | null>(null); // cuándo fue el último guardado
+  const [now, setNow] = useState(0); // reloj para «hace un momento» (se actualiza al guardar y cada 30 s)
   const [title, setTitle] = useState(task.title ?? "");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    if (state !== "saved") return;
+    const i = setInterval(() => setNow(Date.now()), 30_000); // refresca «hace un momento»
+    return () => clearInterval(i);
+  }, [state]);
   const latestHtml = useRef(task.descriptionHtml);
   const latestTitle = useRef(task.title ?? "");
   const [editingTitle, setEditingTitle] = useState(false);
@@ -78,9 +86,12 @@ export function TaskEditor({
       await saveTask(task.id, latestHtml.current, latestTitle.current, latestWhen.current);
       lastSent.current = payload;
       setState(dirty.current ? "saving" : "saved");
+      setSavedAt(Date.now());
+      setNow(Date.now());
     } catch {
       dirty.current = true;
       setState("error");
+      toast.error("No se pudo guardar una actividad. Revisa tu conexión: se reintentará al seguir editando.");
     }
   }
 
@@ -204,7 +215,7 @@ export function TaskEditor({
           {editable && (
             <span className="text-xs text-muted-foreground">
               {state === "saving" && "Guardando…"}
-              {state === "saved" && "Guardado"}
+              {state === "saved" && (savedAt && now - savedAt > 60_000 ? `Guardado a las ${new Date(savedAt).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" })}` : "Guardado hace un momento")}
               {state === "error" && <span className="text-destructive">Error al guardar, reintentando al editar</span>}
             </span>
           )}

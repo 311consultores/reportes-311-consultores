@@ -8,6 +8,7 @@ import { ActionForm } from "@/components/action-form";
 import { Modal } from "@/components/modal";
 import { PhotoField } from "@/components/photo-field";
 import { BirthdayField } from "./birthday-field";
+import { Notice } from "@/components/toaster";
 
 type Role = "ADMIN" | "EDITOR" | "CLIENTE" | "TEAM_311" | "PROJECT_311";
 export type PlainUser = { id: string; name: string; email: string; role: Role; clientId: string | null; photoUrl: string | null; birthday: string | null; weeklyPay?: string | null };
@@ -104,7 +105,7 @@ export function DeleteUserButton({ userId, name, active }: { userId: string; nam
     >
       <Trash2 size={15} /> Eliminar
     </button>
-    {error && <span className="text-xs text-destructive">{error}</span>}
+    <Notice error={error} />
     </>
   );
 }

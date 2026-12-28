@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/submit-button";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { resolveDeletion } from "@/app/actions/deletions";
@@ -74,10 +75,10 @@ export default async function DeletionsPage() {
             </div>
             <div className="flex gap-2">
               <form action={resolveDeletion.bind(null, r.id, true)}>
-                <button className="btn-danger">Aprobar y eliminar</button>
+                <SubmitButton className="btn-danger">Aprobar y eliminar</SubmitButton>
               </form>
               <form action={resolveDeletion.bind(null, r.id, false)}>
-                <button className="btn-outline">Rechazar</button>
+                <SubmitButton className="btn-outline">Rechazar</SubmitButton>
               </form>
             </div>
           </div>

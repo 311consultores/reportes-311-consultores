@@ -6,6 +6,7 @@ import { Repeat } from "lucide-react";
 import { changeReportClient } from "@/app/actions/reports";
 import { EmailPills } from "@/components/email-pills";
 import { Modal } from "@/components/modal";
+import { Notice } from "@/components/toaster";
 
 export type ClientOption = { id: string; name: string; prefix: string; projects: { id: string; name: string }[]; mainEmails: string };
 
@@ -99,7 +100,7 @@ export function ChangeClientButton({ reportId, folio, status, currentClientId, c
               <input className="input uppercase" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={folio} aria-label="Folio actual para confirmar" />
             </div>
           )}
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          <Notice error={error} />
           <div className="flex justify-end gap-2">
             <button type="button" className="btn-outline" onClick={close}>Cancelar</button>
             <button type="button" className="btn" disabled={!ready || busy} onClick={submit}>{busy ? "Cambiando…" : "Cambiar cliente y regenerar folio"}</button>

@@ -10,6 +10,7 @@ import { ClientDataFields, type ClientFieldValues } from "@/components/client-da
 import { useDialogs } from "@/components/dialogs";
 import { suggestPrefix } from "@/lib/folio-prefix";
 import type { Duplicate } from "@/lib/registro";
+import { Notice } from "@/components/toaster";
 
 export function ReviewForm({
   id, suggestedPrefix, hasLogo, constanciaHref, duplicates, defaults,
@@ -111,7 +112,7 @@ export function ReviewForm({
 
       <div className="flex items-center gap-3 border-t border-black/5 pt-4 dark:border-white/10">
         <button type="button" className="btn-outline" onClick={reject} disabled={busy}>Rechazar registro</button>
-        {error && <span className="text-sm text-destructive">{error}</span>}
+        <Notice error={error} />
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyRow } from "@/components/empty-state";
 import { redirect } from "next/navigation";
 import { ArrowDown, ArrowUp, ArrowUpDown, Plus } from "lucide-react";
 import type { Prisma, ReportStatus } from "@prisma/client";
@@ -130,7 +131,7 @@ export default async function ReportsPage({
               </tr>
             ))}
             {reports.length === 0 && (
-              <tr><td colSpan={6} className="td py-8 text-center text-zinc-500">No hay reportes</td></tr>
+              <EmptyRow colSpan={6} title={status ? "No hay reportes con este estado" : "Aún no hay reportes en este periodo"} hint={status ? "Prueba con otro estado o cambia el periodo." : "Cambia el periodo o crea el primer reporte."} action={canWorkReports(user.role) ? { href: "/reportes/nuevo", label: "Nuevo reporte" } : undefined} />
             )}
           </tbody>
         </table>

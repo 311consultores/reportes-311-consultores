@@ -8,6 +8,7 @@ import { loanNotice, type LoanNotice } from "@/app/actions/loans";
 import { DateInput } from "@/components/date-input";
 import { LOAN_PROMPT_EVENT, LOAN_PROMPT_KEY } from "@/components/loan-prompt";
 import { accountsFor, formatCents } from "@/lib/finance";
+import { Notice } from "@/components/toaster";
 
 /** Ventana para registrar el cobro (solo Administrador): cuenta que recibió el dinero y fecha real. El total sale del propio documento. */
 export function PayDialog({ id, kind, today, label, balance, open, onClose }: { id: string; kind: InvoiceKind; today: string; label?: string; balance: number; open: boolean; onClose: () => void }) {
@@ -79,7 +80,7 @@ export function PayDialog({ id, kind, today, label, balance, open, onClose }: { 
               <label className="label">Fecha en que entró el dinero</label>
               <DateInput value={date} max={today} onChange={(e) => setDate(e.target.value)} />
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            <Notice error={error} />
             <div className="flex justify-end gap-2">
               <button className="btn-outline" onClick={() => onClose()}>Cancelar</button>
               <button className="btn" disabled={busy || !account || !date} onClick={confirm}>

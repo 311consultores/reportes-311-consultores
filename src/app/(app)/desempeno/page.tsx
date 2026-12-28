@@ -135,7 +135,7 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
             <option value="none">Sin área</option>
           </select>
         </div>
-        <button className="btn" type="submit">Aplicar</button>
+        <button className="btn-outline" type="submit">Aplicar</button>
         <Link href="/desempeno" className="btn-outline">Limpiar</Link>
       </form>
 

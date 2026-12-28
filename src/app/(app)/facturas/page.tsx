@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyRow } from "@/components/empty-state";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, Landmark, Plus } from "lucide-react";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -156,7 +157,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           <input id="mes" name="mes" type="month" defaultValue={f.mes} className="input" />
         </div>
         <div className="flex gap-2 md:col-span-7">
-          <button className="btn" type="submit">Filtrar</button>
+          <button className="btn-outline" type="submit">Filtrar</button>
           {filtered && <Link href="/facturas" className="btn-outline">Limpiar</Link>}
           {!isClient && <a href={exportHref} className="btn-outline ml-auto"><Download size={16} /> Exportar a Excel</a>}
         </div>
@@ -228,7 +229,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
               );
             })}
             {rows.length === 0 && (
-              <tr><td colSpan={isClient ? 7 : 11} className="td py-8 text-center text-zinc-500">{filtered ? "No hay resultados con estos filtros" : "Aún no hay facturas ni recibos registrados"}</td></tr>
+              <EmptyRow colSpan={isClient ? 7 : 11} title={filtered ? "No hay resultados con estos filtros" : "Aún no hay facturas ni recibos"} hint={filtered ? "Quita algún filtro o pulsa «Limpiar»." : isClient ? undefined : "Despliega «Registrar factura o recibo» (arriba) para capturar la primera."} />
             )}
           </tbody>
         </table>

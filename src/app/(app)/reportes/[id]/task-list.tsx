@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Plus } from "lucide-react";
 import { addTask, reorderTasks } from "@/app/actions/reports";
 import { TaskEditor, type TaskData } from "./task-editor";
+import { Notice } from "@/components/toaster";
 
 export function TaskList({
   reportId,
@@ -141,7 +142,7 @@ export function TaskList({
           </button>
         )}
       </div>
-      {moveError && <p className="text-sm text-destructive">{moveError}</p>}
+      <Notice error={moveError} />
       {tasks.map((t, i) => (
         <div
           key={t.id}

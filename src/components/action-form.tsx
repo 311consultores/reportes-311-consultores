@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef } from "react";
+import { Notice } from "@/components/toaster";
 
 type State = { error?: string; ok?: boolean; id?: string } | undefined;
 
@@ -47,8 +48,8 @@ export function ActionForm({
       }}
     >
       {children}
-      {state?.error && <p className="text-sm text-destructive">{state.error}</p>}
-      {state?.ok && <p className="text-sm text-[#248A3D] dark:text-[#30D158]">{successMessage}</p>}
+      <Notice error={state?.error} />
+      <Notice msg={state?.ok ? { ok: true, text: successMessage } : null} />
       <div>
         <button type="submit" className="btn" disabled={pending}>
           {pending ? "Guardando…" : submitLabel}

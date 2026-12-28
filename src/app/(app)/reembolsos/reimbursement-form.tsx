@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { DateInput } from "@/components/date-input";
 import { URGENCIES } from "@/lib/reimbursements";
 import { MAX_RECEIPT } from "@/lib/reimbursements";
+import { Notice } from "@/components/toaster";
 
 type ClientOpt = { id: string; name: string; projects: { id: string; name: string }[] };
 
@@ -87,7 +88,7 @@ export function ReimbursementForm({ today, clients }: { today: string; clients: 
         <input id="r-file" name="receipt" type="file" accept="image/jpeg,image/png,application/pdf" className="input !py-1.5 text-sm" />
         <p className="mt-1 text-xs text-zinc-500">JPG, PNG o PDF de hasta 10 MB. Si no tienes comprobante, puedes enviar la solicitud sin él: el Administrador verá que va sin comprobante.</p>
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <Notice error={error} />
       {done && <p role="status" className="text-sm text-[#248A3D]">✔ Solicitud enviada. Se avisó al Administrador.</p>}
       <button type="submit" className="btn" disabled={busy}>{busy ? "Enviando…" : "Solicitar reembolso"}</button>
     </form>

@@ -7,6 +7,7 @@ import { voidExpense, voidMovement } from "@/app/actions/finance";
 import { voidDirectIncome } from "@/app/actions/income";
 import { voidLoan, voidLoanPayment } from "@/app/actions/loans";
 import { useDialogs } from "@/components/dialogs";
+import { Notice } from "@/components/toaster";
 
 const COPY = {
   expense: { title: "Anular gasto", message: "El dinero regresa a las cajas y el registro se conserva marcado como anulado. Escribe el motivo.", run: voidExpense },
@@ -40,7 +41,7 @@ export function VoidButton({ id, what }: { id: string; what: keyof typeof COPY }
       <button type="button" disabled={busy} onClick={click} className="inline-flex items-center gap-1 text-xs font-medium text-[#FF3B30] transition-all duration-200 ease-out hover:opacity-70 active:scale-[0.98]">
         <Ban size={13} /> Anular
       </button>
-      {error && <span className="max-w-[16rem] text-xs text-destructive">{error}</span>}
+      <Notice error={error} />
     </span>
   );
 }

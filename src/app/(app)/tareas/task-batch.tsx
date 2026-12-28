@@ -12,6 +12,7 @@ import { defaultDue, toMxInput } from "@/lib/tasks-shared";
 import { cn } from "@/lib/utils";
 import type { ClientOption } from "./task-form";
 import type { AreaOption } from "./task-types";
+import { Notice } from "@/components/toaster";
 
 type Row = {
   key: number; include: boolean; example: boolean;
@@ -310,7 +311,7 @@ export function BatchImport({ clients, team, areas, onClose, onDone }: { clients
           <button type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}><Upload size={16} /> {busy ? "Leyendo…" : "Elegir archivo"}</button>
           <input ref={input} type="file" hidden accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" onChange={(e) => e.target.files?.[0] && void readFile(e.target.files[0])} />
         </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        <Notice error={error} />
       </div>
     );
   }
@@ -413,7 +414,7 @@ export function BatchImport({ clients, team, areas, onClose, onDone }: { clients
         {rows.length === 0 && <li className="card meta">Ya no quedan filas. Vuelve a subir el archivo.</li>}
       </ul>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <Notice error={error} />
       <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/90 p-3 shadow-sm backdrop-blur dark:bg-zinc-900/90">
         <button type="button" className="btn-outline" onClick={() => { setStage("upload"); setRows([]); setError(undefined); }}><X size={15} /> Cambiar archivo</button>
         <span className="flex items-center gap-3">

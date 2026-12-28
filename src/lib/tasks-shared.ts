@@ -13,7 +13,7 @@ export const BOARD_ORDER_OPS: TaskStatus[] = ["BORRADOR", ...STATUS_ORDER];
 export const QUICK_ADD: TaskStatus[] = ["BORRADOR", "PENDIENTE", "EN_PROCESO", "PARA_REVISAR"];
 
 export const STATUS_INFO: Record<TaskStatus, { label: string; emoji: string; hint: string; dot: string }> = {
-  BORRADOR: { label: "BORRADORES", emoji: "✏️", hint: "Incompletas, sin asignar al equipo", dot: "#AF52DE" },
+  BORRADOR: { label: "BORRADORES", emoji: "✏️", hint: "Incompletas, sin asignar al equipo", dot: "#8E8E93" },
   PENDIENTE: { label: "PENDIENTE", emoji: "📝", hint: "Aquí nacen las tareas", dot: "#8E8E93" },
   EN_PROCESO: { label: "EN PROCESO", emoji: "🚀", hint: "Ya se está trabajando", dot: "#007AFF" },
   PARA_REVISAR: { label: "PARA REVISAR", emoji: "🔍", hint: "Esperando revisión", dot: "#FF9500" },

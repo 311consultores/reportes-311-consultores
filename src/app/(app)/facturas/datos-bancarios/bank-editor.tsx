@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { saveBankData } from "@/app/actions/invoices";
 import type { BankAccount } from "@/lib/invoices";
+import { Notice } from "@/components/toaster";
 
 const EMPTY: BankAccount = { title: "", holder: "", rfc: "", bank: "", clabe: "", account: "", card: "" };
 
@@ -62,7 +63,7 @@ export function BankEditor({ initial }: { initial: BankAccount[] }) {
           <Plus size={16} /> Agregar cuenta
         </button>
         <button type="button" className="btn" disabled={busy} onClick={save}>{busy ? "Guardando…" : "Guardar datos bancarios"}</button>
-        {msg && <span className={msg.ok ? "text-sm text-[#248A3D] dark:text-[#30D158]" : "text-sm text-destructive"}>{msg.text}</span>}
+        <Notice msg={msg} />
       </div>
     </div>
   );

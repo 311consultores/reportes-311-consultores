@@ -7,6 +7,7 @@ import { regenerateCode } from "@/app/actions/review-access";
 import { deleteReview, requestReviewDeletion } from "@/app/actions/review-delete";
 import { useDialogs } from "@/components/dialogs";
 import { cn } from "@/lib/utils";
+import { Notice } from "@/components/toaster";
 
 /** Código de 4 números y enlace directo para el cliente, y eliminación de la revisión (Admin directo; los demás la solicitan). */
 export function AccessPanel({ reviewId, code, link, published, role, deletionPending }: { reviewId: string; code: string; link: string; published: boolean; role: string; deletionPending: boolean }) {
@@ -53,7 +54,7 @@ export function AccessPanel({ reviewId, code, link, published, role, deletionPen
         </div>
       )}
       <div className="ml-auto flex items-center gap-3">
-        {msg && <span className={cn("text-sm", msg.ok ? "text-[#248A3D]" : "text-destructive")}>{msg.text}</span>}
+        <Notice msg={msg} />
         {deletionPending
           ? <span className="rounded-full bg-[#FF9500]/15 px-3 py-1 text-xs font-medium text-[#C93400]">Eliminación pendiente</span>
           : <button type="button" className="btn-outline px-3 py-1.5 text-xs text-[#FF3B30]" onClick={remove}><Trash2 size={13} /> {role === "ADMIN" ? "Eliminar revisión" : "Solicitar eliminación"}</button>}

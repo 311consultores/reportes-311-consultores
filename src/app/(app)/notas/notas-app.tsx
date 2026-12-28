@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "@/lib/toast";
 import { useRouter } from "next/navigation";
 import { Archive, Bell, ListChecks, Pin, Plus, Search, Share2, StickyNote, Tag, Trash2, Undo2, Users, X } from "lucide-react";
 import { createLabel, createNote, deleteLabel, deleteNoteForever, emptyTrash, reorderNotes, restoreNote, setNoteFlags, trashNote, updateNote } from "@/app/actions/notes";
@@ -9,6 +10,7 @@ import { RichTextEditor } from "@/components/rich-text";
 import { NOTE_COLORS, noteBg, TRASH_DAYS, type NoteCard } from "@/lib/note-types";
 import { cn } from "@/lib/utils";
 import { NoteEditor, type BaulData } from "./note-editor";
+import { Notice } from "@/components/toaster";
 
 type Section = "notas" | "compartidas" | "archivo" | "papelera" | `label:${string}`;
 
@@ -227,8 +229,14 @@ function Card({ note: n, labels, draggable, onDragStart, onDragEnd, onDropOn, on
           ) : (
             <>
               <button type="button" className={quick} title={n.pinned ? "Quitar de fijadas" : "Fijar"} aria-label="Fijar" onClick={act(() => setNoteFlags(n.id, { pinned: !n.pinned }))}><Pin size={15} /></button>
-              <button type="button" className={quick} title={n.archived ? "Sacar del archivo" : "Archivar"} aria-label="Archivar" onClick={act(() => setNoteFlags(n.id, { archived: !n.archived }))}><Archive size={15} /></button>
-              <button type="button" className={cn(quick, "text-[#FF3B30]")} title="A la papelera" aria-label="A la papelera" onClick={act(() => trashNote(n.id))}><Trash2 size={15} /></button>
+              <button type="button" className={quick} title={n.archived ? "Sacar del archivo" : "Archivar"} aria-label="Archivar" onClick={act(async () => {
+                await setNoteFlags(n.id, { archived: !n.archived });
+                if (!n.archived) toast.action("Nota archivada", "Deshacer", async () => { await setNoteFlags(n.id, { archived: false }); onChanged(); });
+              })}><Archive size={15} /></button>
+              <button type="button" className={cn(quick, "text-[#FF3B30]")} title="A la papelera" aria-label="A la papelera" onClick={act(async () => {
+                await trashNote(n.id);
+                toast.action("Nota enviada a la papelera", "Deshacer", async () => { await restoreNote(n.id); onChanged(); });
+              })}><Trash2 size={15} /></button>
             </>
           )}
         </div>
@@ -311,7 +319,7 @@ function Composer({ labels, onCreated }: { labels: { id: string; name: string }[
         {labelIds.map((id) => <span key={id} className="rounded-full bg-black/10 px-2 py-0.5 text-[11px]">{labels.find((l) => l.id === id)?.name}</span>)}
         <button type="button" className="btn-outline ml-auto px-3 py-1.5 text-xs" onClick={() => setKind((k) => (k === "TEXT" ? "CHECKLIST" : "TEXT"))}><ListChecks size={14} /> {kind === "TEXT" ? "Convertir en lista" : "Convertir en texto"}</button>
       </div>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <Notice error={error} />
       <div className="flex justify-end gap-2">
         <button type="button" className="btn-outline px-4 py-1.5 text-sm" onClick={reset}>Cancelar</button>
         <button type="button" className="btn px-4 py-1.5 text-sm" disabled={busy} onClick={save}>{busy ? "Guardando…" : "Guardar nota"}</button>
