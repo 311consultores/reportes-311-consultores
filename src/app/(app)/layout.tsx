@@ -5,13 +5,13 @@ import { reviewScope } from "@/lib/reviews";
 import { switchAccount } from "@/app/actions/account-link";
 import { getLinkedAccount } from "@/lib/account-link";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/auth";
+import { requireUser, canWorkReports } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/roles";
 import { logout } from "@/app/actions/auth";
 import { getLogo311Key } from "@/lib/branding";
 import { formatDecimal, OVERDUE_COOKIE, todayMx } from "@/lib/finance";
 import { overdueSummary } from "@/lib/invoices";
-import { AppShell, type NavGroup } from "@/components/app-shell";
+import { AppShell, type NavGroup, type NavItem } from "@/components/app-shell";
 import { Avatar } from "@/components/avatar";
 import { PwaRegister } from "@/components/pwa-register";
 import { NotificationBell } from "@/components/notification-bell";
@@ -27,7 +27,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const isAdmin = user.role === "ADMIN";
   const isOps = isAdmin || user.role === "EDITOR"; // personal de operación
   const isTeam = user.role === "TEAM_311";
-  const isProject = user.role === "PROJECT_311"; // gestiona tareas; sin reportes ni administración
+  const isProject = user.role === "PROJECT_311";
+  const isClient = user.role === "CLIENTE"; // gestiona tareas; sin reportes ni administración
   const reviewsTasks = isOps || isProject;
 
   const [pendingDeletions, pendingEdits, pendingRegistrations, hasLogo, overdue, tasksToReview, unreadNotifications, reviewBadge, pendingReimb] = await Promise.all([
@@ -62,10 +63,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ...(user.role !== "CLIENTE" ? [{ href: "/tareas", label: "Tareas", icon: "tareas" as const, badge: tasksToReview }] : []),
         ...(!isProject ? [{ href: "/reportes", label: "Reportes", icon: "reportes" as const, badge: pendingEdits }] : []),
         ...([{ href: "/revisiones", label: "Revisiones", icon: "revisiones" as const, badge: reviewBadge }]),
-        ...(user.role !== "CLIENTE" ? [{ href: "/notas", label: "Notas", icon: "notas" as const }, { href: "/retas", label: "Las Retas", icon: "retas" as const }] : []),
+        ...(user.role !== "CLIENTE" ? [{ href: "/notas", label: "Notas", icon: "notas" as const }, { href: "/retas", label: "Las Retas", icon: "retas" as const, more: true }] : []),
         ...(isOps || isProject ? [{ href: "/clientes", label: "Clientes y proyectos", icon: "clientes" as const }] : []),
         ...(isTeam ? [{ href: "/reembolsos", label: "Reembolsos", icon: "reembolsos" as const }] : []),
-        ...(isOps ? [{ href: "/registros", label: "Registro de clientes", icon: "registros" as const, badge: pendingRegistrations }] : []),
+        ...(isOps ? [{ href: "/registros", label: "Registro de clientes", icon: "registros" as const, badge: pendingRegistrations, more: true }] : []),
       ],
     },
     ...(!isTeam && !isProject
@@ -75,8 +76,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             title: "Administración",
             items: [
               { href: "/facturas", label: "Facturas", icon: "facturas" as const, badge: overdue.count },
-              ...(isOps ? [{ href: "/documentos", label: "Documentos", icon: "documentos" as const }] : []),
-              ...(isAdmin ? [{ href: "/reembolsos", label: "Reembolsos", icon: "reembolsos" as const, badge: pendingReimb }, { href: "/finanzas", label: "Finanzas", icon: "finanzas" as const }, { href: "/desempeno", label: "Desempeño", icon: "desempeno" as const }] : []),
+              ...(isOps ? [{ href: "/documentos", label: "Documentos", icon: "documentos" as const, more: true }] : []),
+              ...(isAdmin ? [{ href: "/reembolsos", label: "Reembolsos", icon: "reembolsos" as const, badge: pendingReimb }, { href: "/finanzas", label: "Finanzas", icon: "finanzas" as const }, { href: "/desempeno", label: "Desempeño", icon: "desempeno" as const, more: true }] : []),
             ],
           },
         ]
@@ -102,6 +103,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       : isTeam || isProject
         ? [{ id: "configuracion", title: "Configuración", items: [{ href: "/aplicacion", label: "App y avisos", icon: "app" }] }]
         : [];
+
+  // Barra inferior en celular (la quinta opción siempre es «Más», que abre el menú completo)
+  const mobileTabs: NavItem[] = [
+    { href: "/", label: "Inicio", icon: "inicio" },
+    ...(isClient ? [{ href: "/reportes", label: "Reportes", icon: "reportes" as const }, { href: "/revisiones", label: "Revisiones", icon: "revisiones" as const, badge: 0 }, { href: "/facturas", label: "Facturas", icon: "facturas" as const, badge: overdue.count }] : []),
+    ...(isProject ? [{ href: "/tareas", label: "Tareas", icon: "tareas" as const, badge: tasksToReview }, { href: "/revisiones", label: "Revisiones", icon: "revisiones" as const, badge: reviewBadge }, { href: "/notas", label: "Notas", icon: "notas" as const }] : []),
+    ...(!isClient && !isProject ? [{ href: "/reportes", label: "Reportes", icon: "reportes" as const, badge: pendingEdits }, { href: "/tareas", label: "Tareas", icon: "tareas" as const, badge: tasksToReview }, { href: "/revisiones", label: "Revisiones", icon: "revisiones" as const, badge: reviewBadge }] : []),
+  ];
+  // Atajos de acción del buscador (⌘K)
+  const actions = [
+    ...(canWorkReports(user.role) ? [{ label: "Nuevo reporte", href: "/reportes/nuevo" }] : []),
+    ...(user.role !== "CLIENTE" && user.role !== "TEAM_311" ? [{ label: "Nueva tarea", href: "/tareas" }] : []),
+    ...(isOps || isProject ? [{ label: "Nueva revisión", href: "/revisiones" }] : []),
+  ];
 
   const brand = (
     <>
@@ -152,7 +167,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
 
   return (
-    <AppShell brand={brand} groups={groups} bottomGroups={bottomGroups} footer={footer}>
+    <AppShell brand={brand} groups={groups} bottomGroups={bottomGroups} footer={footer} mobileTabs={mobileTabs} actions={actions}>
       {user.role !== "CLIENTE" && <BirthdayBanner meId={user.id} />}
       {isAdmin && <LoanPrompt />}
       {overdue.count > 0 && (

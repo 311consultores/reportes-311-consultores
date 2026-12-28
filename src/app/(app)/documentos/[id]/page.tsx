@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BreadcrumbLabel } from "@/components/breadcrumbs";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Download, ExternalLink, FileText, Pencil } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -33,7 +34,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="max-w-5xl space-y-6">
-      <Link href="/documentos" className="btn-outline inline-flex"><ArrowLeft size={16} /> Documentos</Link>
+      <BreadcrumbLabel text={title} />
 
       <div className="card space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">

@@ -2,6 +2,13 @@
 export type ChangeEntry = { id: string; date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: "e35", date: "2026-12-28", title: "Buscador, menú más ágil y barra inferior en celular", items: [
+    "Nuevo buscador global: se abre con ⌘K (Ctrl+K en Windows) o con el botón «Buscar». Encuentra reportes, clientes, proyectos, tareas, revisiones, facturas y notas según lo que tu perfil puede ver, y ofrece atajos como «Ir a Facturas» o «Nuevo reporte». El cliente solo busca en sus propios reportes, revisiones y facturas.",
+    "Menú más corto: las opciones menos usadas están bajo «Más» dentro de su grupo. Ahora los grupos pueden estar abiertos a la vez y el menú recuerda cuáles dejaste abiertos.",
+    "Nuevo botón para contraer el menú a solo íconos en computadora (se recuerda tu elección).",
+    "Migas de pan arriba en las pantallas internas (por ejemplo Inicio › Reportes › 311CEM014) para volver a la lista con un clic; ya no hay botones «Volver» sueltos en reportes, revisiones, facturas, documentos y registros.",
+    "En celular hay una barra inferior con Inicio, Reportes, Tareas y Revisiones (el cliente: Inicio, Reportes, Revisiones y Facturas) y «Más» para abrir el menú completo, con los globitos de pendientes.",
+  ] },
   { id: "e34", date: "2026-12-20", title: "Nueva pantalla de Inicio", items: [
     "Nuevo «Inicio» para cada perfil, con lo que necesita tu atención hoy: indicadores (por cobrar, vencido, tareas del día, revisiones por aprobar, según tu rol), tus tareas próximas, revisiones, reportes en proceso y facturas vencidas.",
     "Botones de acceso rápido: nuevo reporte, nueva tarea, revisiones, facturas y notas.",

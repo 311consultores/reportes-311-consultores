@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BreadcrumbLabel } from "@/components/breadcrumbs";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -38,7 +39,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
     : [];
   return (
     <div className="max-w-5xl space-y-6">
-      <Link href="/revisiones" className="btn-outline inline-flex"><ArrowLeft size={16} /> Revisiones</Link>
+      <BreadcrumbLabel text={data.title} />
       <AccessPanel reviewId={id} code={access.accessCode} link={`${base}/r/t/${access.accessToken}`} published={data.status !== "BORRADOR"} role={user.role} deletionPending={pending > 0} />
       {data.status === "BORRADOR" ? <ReviewBuilder data={data} team={team} clients={clients} cm /> : <ReviewMonitor data={data} team={team} focusSlide={focus} cm canDuplicate={REVIEW_CREATORS.includes(user.role)} />}
     </div>

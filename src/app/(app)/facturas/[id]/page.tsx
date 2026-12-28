@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BreadcrumbLabel } from "@/components/breadcrumbs";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -72,7 +73,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="max-w-4xl space-y-6">
-      <Link href="/facturas" className="btn-outline inline-flex"><ArrowLeft size={16} /> Facturas</Link>
+      <BreadcrumbLabel text={`${KIND_LABEL[inv.kind]}${inv.number ? ` ${inv.number}` : ""}`} />
 
       <div className="card space-y-4">
         <div className="flex items-start justify-between gap-4">
