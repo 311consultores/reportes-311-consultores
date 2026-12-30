@@ -15,8 +15,8 @@ const GROUPS: { label: string; items: string }[] = [
  * Campo de texto para el copy de una publicación: texto simple (como saldrá en redes sociales) con selector de emojis,
  * saltos de línea y contador de caracteres.
  */
-export function CopyEditor({ id, value, onChange, max, rows = 6, placeholder }: {
-  id?: string; value: string; onChange: (v: string) => void; max: number; rows?: number; placeholder?: string;
+export function CopyEditor({ id, value, onChange, max, rows = 6, placeholder, onFocus, onBlur }: {
+  id?: string; value: string; onChange: (v: string) => void; max: number; rows?: number; placeholder?: string; onFocus?: () => void; onBlur?: () => void;
 }) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const [open, setOpen] = useState(false);
@@ -56,7 +56,7 @@ export function CopyEditor({ id, value, onChange, max, rows = 6, placeholder }: 
       )}
       <textarea
         ref={ta} id={id} rows={rows} maxLength={max} value={value} placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange(e.target.value)} onFocus={onFocus} onBlur={onBlur}
         className="input !rounded-t-none text-[15px] leading-relaxed"
       />
     </div>

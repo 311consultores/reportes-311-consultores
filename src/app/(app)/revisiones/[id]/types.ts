@@ -4,7 +4,7 @@ export type AssetData = { id: string; type: string; name: string; adTitle?: stri
 
 export type CommentData = {
   id: string;
-  target: "COPY" | "ART";
+  target: "COPY" | "ART" | "NOTE"; // NOTE: tema que no es de copy ni de arte (Evolutivo 39)
   round: number;
   authorId: string;
   authorName: string;

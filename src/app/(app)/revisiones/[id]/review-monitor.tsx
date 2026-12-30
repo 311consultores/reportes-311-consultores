@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { RotateCcw, Send, Upload, X } from "lucide-react";
-import { applyNewArt, deleteAsset, discardNewArt, reopenSlide, resolveComment, saveSlideCopy } from "@/app/actions/reviews";
+import { History, RotateCcw, Send, Trash2, Upload, X } from "lucide-react";
+import { addStaffNote, applyNewArt, autosaveSlideCopy, deleteAsset, deleteStaffNote, discardNewArt, getCopyHistory, reopenSlide, resolveComment, type CopyHistoryItem } from "@/app/actions/reviews";
+import { Modal } from "@/components/modal";
 import { useDialogs } from "@/components/dialogs";
 import { CopyEditor } from "@/components/copy-editor";
 import { PostSimulator } from "@/components/post-simulator";
@@ -17,6 +18,8 @@ import { DuplicateReviewButton } from "../duplicate-review-button";
 import type { CommentData, ReviewData, SlideData } from "./types";
 import { Notice } from "@/components/toaster";
 
+/** Las notas que escribe el equipo (las del cliente llegan como ajustes). */
+const isStaffNote = (c: CommentData) => c.target === "NOTE" && c.authorId !== "cliente";
 const when = (iso: string) => new Date(iso).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 const MIME_BY_EXT: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime" };
 const mimeOf = (f: File) => f.type || MIME_BY_EXT[f.name.split(".").pop()?.toLowerCase() ?? ""] || "";
@@ -105,8 +108,12 @@ function SlideReview({ reviewId, client, slide: s, index, round, adjusting, focu
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string>();
   const [sim, setSim] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lastSaved = useRef(s.copy);
+  const editing = useRef(false);
   const editable = adjusting && (s.status === "CAMBIOS" || s.status === "PENDIENTE");
-  const sent = s.comments.filter((c) => c.sentAt);
+  const sent = s.comments.filter((c) => c.sentAt && !isStaffNote(c));
   const current = sent.filter((c) => c.round === round);
   const earlier = sent.filter((c) => c.round !== round);
   const isAd = s.kind === "AD";
@@ -114,7 +121,32 @@ function SlideReview({ reviewId, client, slide: s, index, round, adjusting, focu
   const pendingFmt = isAd ? s.pendingAssets.filter((a) => (a.format ?? "SQUARE") === fmt) : s.pendingAssets;
   const pendingKind = artKind(pendingFmt);
 
-  useEffect(() => setCopy(s.copy), [s.copy]);
+  // Mientras se escribe no se pisa el texto con el que llega del servidor
+  useEffect(() => { if (!editing.current) { setCopy(s.copy); lastSaved.current = s.copy; } }, [s.copy]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const pendingHere = current.filter((c) => !c.resolvedAt).length;
+
+  /** Autoguardado del copy: a los 1.5 s de dejar de escribir; al salir del campo se marcan hechos los ajustes de copy. */
+  async function persistCopy(text: string, finalize: boolean) {
+    if (!text.trim()) { setSaveState("error"); onError("El copy no puede quedar vacío. Escribe el texto o recupéralo desde «Consulta historial»."); return; }
+    setSaveState("saving");
+    const r = await autosaveSlideCopy(s.id, text, finalize);
+    if (r.error) { setSaveState("error"); onError(r.error); return; }
+    lastSaved.current = text;
+    setSaveState("saved");
+    if (finalize) router.refresh();
+  }
+  function onCopyChange(v: string) {
+    setCopy(v);
+    clearTimeout(timer.current);
+    if (v.trim() === lastSaved.current.trim()) return;
+    timer.current = setTimeout(() => void persistCopy(v, false), 1500);
+  }
+  function onCopyBlur() {
+    editing.current = false;
+    clearTimeout(timer.current);
+    if (copy.trim() !== lastSaved.current.trim() || current.some((c) => c.target === "COPY" && !c.resolvedAt)) void persistCopy(copy, true);
+  }
 
   async function run(fn: () => Promise<{ error?: string }>) {
     setBusy(true);
@@ -155,6 +187,7 @@ function SlideReview({ reviewId, client, slide: s, index, round, adjusting, focu
           <p className="flex flex-wrap items-center gap-2 font-semibold tracking-tight">{slideName(s.position, s.title)} <SlideKindPill kind={s.kind} /> <span className="font-normal text-zinc-500">· {ART_KIND_LABEL[artKind(s.assets)]} · {channelLabel(s.channel)} · copy v{s.copyVersion} · arte v{s.artVersion}</span></p>
           <p className="truncate text-xs text-zinc-500">{s.copy}</p>
         </div>
+        {adjusting && pendingHere > 0 && <span className="rounded-full bg-[#FF9500]/15 px-2.5 py-0.5 text-xs font-semibold text-[#B25E00] dark:text-[#FFB340]">Ajustes pendientes ({pendingHere})</span>}
         <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", SLIDE_STATUS_STYLE[s.status])}>{SLIDE_STATUS_LABEL[s.status]}</span>
         {s.assets.length > 0 && <button type="button" className="btn-outline px-3 py-1.5 text-xs" onClick={() => setSim(true)}>Simular</button>}
         {s.status === "APROBADO" && <button type="button" className="btn-outline px-3 py-1.5 text-xs" onClick={onReopen}><RotateCcw size={13} /> Reabrir</button>}
@@ -162,19 +195,15 @@ function SlideReview({ reviewId, client, slide: s, index, round, adjusting, focu
       {s.status === "APROBADO" && <p className="text-xs text-zinc-500">Aprobado por {s.approvedByName}{s.approvedAt ? ` · ${when(s.approvedAt)}` : ""}</p>}
       {s.reopenedReason && s.status !== "APROBADO" && <p className="text-xs text-zinc-500">Reabierto: {s.reopenedReason}</p>}
 
-      {current.length > 0 && (
-        <div className="space-y-2">
-          <p className="label !mb-0">Ajustes pedidos (ronda {round})</p>
-          {current.map((c) => <AdjustRow key={c.id} c={c} editable={adjusting} onRun={run} />)}
-        </div>
-      )}
-
       {editable && (
         <div className="space-y-4 rounded-2xl bg-black/[0.03] p-4 dark:bg-white/[0.04]">
           <div>
-            <label className="label" htmlFor={`c-${s.id}`}>Copy (versión actual: {s.copyVersion})</label>
-            <CopyEditor id={`c-${s.id}`} rows={5} max={MAX_COPY} value={copy} onChange={setCopy} />
-            <button type="button" className="btn-outline mt-2 px-3 py-1.5 text-sm" disabled={busy || copy.trim() === s.copy.trim()} onClick={() => run(() => saveSlideCopy(s.id, copy))}>Guardar como versión {s.copyVersion + 1} del copy</button>
+            <label className="label" htmlFor={`c-${s.id}`}>Copy</label>
+            <CopyEditor id={`c-${s.id}`} rows={5} max={MAX_COPY} value={copy} onChange={onCopyChange} onFocus={() => { editing.current = true; }} onBlur={onCopyBlur} />
+            <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-zinc-500">
+              <span role="status">{saveState === "saving" ? "Guardando…" : saveState === "saved" ? "✔ Guardado automáticamente" : saveState === "error" ? "No se pudo guardar" : "Se guarda solo mientras escribes"}</span>
+              <CopyHistoryButton slideId={s.id} />
+            </div>
           </div>
           <div>
             <p className="label">Arte nuevo</p>
@@ -214,6 +243,15 @@ function SlideReview({ reviewId, client, slide: s, index, round, adjusting, focu
         </div>
       )}
 
+      {current.length > 0 && (
+        <div className="space-y-2">
+          <p className="label !mb-0">Ajustes pedidos (ronda {round})</p>
+          {current.map((c) => <AdjustRow key={c.id} c={c} editable={adjusting} onRun={run} />)}
+        </div>
+      )}
+
+      <NotesBlock slideId={s.id} notes={s.comments.filter(isStaffNote)} />
+
       <PostSimulator open={sim} onClose={() => setSim(false)} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={s.copy} assets={s.assets} altAssets={s.altAssets} channel={s.channel} kind={s.kind} ad={s.ad} />
 
       {earlier.length > 0 && (
@@ -231,7 +269,7 @@ function AdjustRow({ c, editable, onRun }: { c: CommentData; editable: boolean; 
   return (
     <div className="rounded-xl border border-black/5 p-3 text-sm dark:border-white/10">
       <p className="mb-1 text-xs text-zinc-500">
-        <strong className="text-foreground">{c.authorName}</strong> · {c.target === "COPY" ? "Copy" : "Arte"}
+        <strong className="text-foreground">{c.authorName}</strong> · {c.target === "COPY" ? "Copy" : c.target === "ART" ? "Arte" : "Nota"}
         {c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.artFormat ? ` · medida ${formatLabel(c.artFormat)}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""} · ronda {c.round} · {c.sentAt ? when(c.sentAt) : ""}
       </p>
       <p className="whitespace-pre-wrap">{c.body}</p>
@@ -247,5 +285,76 @@ function AdjustRow({ c, editable, onRun }: { c: CommentData; editable: boolean; 
         c.resolvedAt && <p className="mt-1 text-xs text-[#248A3D] dark:text-[#30D158]">✔ Resuelto{c.resolvedNote ? `: ${c.resolvedNote}` : ""}</p>
       )}
     </div>
+  );
+}
+
+/** Botón discreto «Consulta historial»: versiones anteriores del copy, solo para leer y comparar. */
+function CopyHistoryButton({ slideId }: { slideId: string }) {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<CopyHistoryItem[] | null>(null);
+  const [err, setErr] = useState<string>();
+  async function show() {
+    setOpen(true); setErr(undefined); setItems(null);
+    const r = await getCopyHistory(slideId);
+    if (r.error) setErr(r.error); else setItems(r.items ?? []);
+  }
+  return (
+    <>
+      <button type="button" onClick={show} className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 underline-offset-2 hover:text-foreground hover:underline"><History size={13} /> Consulta historial</button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Historial del copy" subtitle="Solo lectura: copia lo que necesites" wide>
+        {err && <p className="text-sm text-destructive">{err}</p>}
+        {!items && !err && <p className="meta">Cargando…</p>}
+        {items && items.length === 0 && <p className="meta">Todavía no hay versiones anteriores de este copy.</p>}
+        {items && items.length > 0 && (
+          <ul className="max-h-[60vh] space-y-3 overflow-y-auto">
+            {items.map((i) => (
+              <li key={i.id} className="rounded-xl border border-black/5 p-3 text-sm dark:border-white/10">
+                <p className="mb-1 text-xs text-zinc-500"><strong className="text-foreground">{i.label}</strong>{i.by !== "Texto anterior" ? ` · ${i.by}` : ""} · {when(i.at)}</p>
+                <p className="whitespace-pre-wrap">{i.text}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
+    </>
+  );
+}
+
+/** Notas del equipo en una publicación (temas que no son de copy ni de arte). También las ve el cliente. */
+function NotesBlock({ slideId, notes }: { slideId: string; notes: CommentData[] }) {
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string>();
+  async function add() {
+    setBusy(true); setErr(undefined);
+    const r = await addStaffNote(slideId, text);
+    setBusy(false);
+    if (r.error) return setErr(r.error);
+    setText(""); router.refresh();
+  }
+  async function toggle(id: string, done: boolean) { const r = await resolveComment(id, done); if (r.error) setErr(r.error); else router.refresh(); }
+  async function remove(id: string) { const r = await deleteStaffNote(id); if (r.error) setErr(r.error); else router.refresh(); }
+  return (
+    <details className="text-sm" open={notes.length > 0}>
+      <summary className="cursor-pointer text-xs font-medium text-zinc-500">Notas de la publicación ({notes.length})</summary>
+      <div className="mt-2 space-y-2">
+        {notes.map((n) => (
+          <div key={n.id} className="rounded-xl border border-black/5 p-3 dark:border-white/10">
+            <p className="mb-1 text-xs text-zinc-500"><strong className="text-foreground">{n.authorName}</strong> · {when(n.createdAt)}{n.resolvedAt ? " · ✔ Atendida" : ""}</p>
+            <p className="whitespace-pre-wrap">{n.body}</p>
+            <div className="mt-1.5 flex items-center gap-3 text-xs">
+              <label className="flex cursor-pointer items-center gap-1.5 font-medium"><input type="checkbox" className="h-4 w-4 accent-[#34C759]" checked={!!n.resolvedAt} onChange={(e) => toggle(n.id, e.target.checked)} /> Atendida</label>
+              <button type="button" onClick={() => remove(n.id)} className="inline-flex items-center gap-1 text-zinc-500 hover:text-[#FF3B30]"><Trash2 size={12} /> Quitar</button>
+            </div>
+          </div>
+        ))}
+        <div className="flex items-start gap-2">
+          <textarea className="input text-sm" rows={2} maxLength={1000} placeholder="Escribe una nota (por ejemplo, una duda de fecha, de permisos o de publicación)" value={text} onChange={(e) => setText(e.target.value)} aria-label="Nueva nota" />
+          <button type="button" className="btn-outline shrink-0 px-3 py-2 text-sm" disabled={busy || !text.trim()} onClick={add}>Agregar nota</button>
+        </div>
+        {err && <p className="text-xs text-destructive">{err}</p>}
+      </div>
+    </details>
   );
 }

@@ -20,10 +20,13 @@ import type { CommentData, ReviewData, SlideData } from "./types";
 import { Notice } from "@/components/toaster";
 
 type Screen = "review" | "summary" | "sent" | "approved";
-type Draft = { key: string; id?: string; target: "COPY" | "ART"; body: string; imageNo: number | null; videoSec: string; artFormat: string | null };
+type Draft = { key: string; id?: string; target: "COPY" | "ART" | "NOTE"; body: string; imageNo: number | null; videoSec: string; artFormat: string | null };
 
 const UNDO_MS = 10_000;
 const TOUR_KEY = "revisiones_recorrido_visto";
+/** Notas que escribió el equipo (las del cliente viajan como cambios). */
+const isStaffNote = (c: CommentData) => c.target === "NOTE" && c.authorId !== "cliente";
+const TARGET_LABEL = { COPY: "Texto", ART: "Imagen o video", NOTE: "Nota" } as const;
 const uid = () => Math.random().toString(36).slice(2);
 const when = (iso: string) => new Date(iso).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 const dayText = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "short" });
@@ -34,7 +37,7 @@ const TOUR: TourStep[] = [
   { id: "format", title: "Cambia la red y el formato", text: "Elige Facebook o Instagram y el formato (cuadrado, vertical o historia) para ver cómo luce. En los anuncios (AD) eliges la ubicación: feed, historias o columna derecha." },
   { id: "decision", title: "Tú decides", text: "Si te gusta, apruébala. Si algo no te convence, pide un cambio. Tienes 10 segundos para deshacer una aprobación." },
   { id: "changes", title: "Tus cambios", text: "Aquí aparecen los cambios que pides y los que ya hicimos. Se guardan solos." },
-  { id: "nav", title: "Pasa a la siguiente", text: "Usa «Siguiente» (o las flechas ← →). Cuando apruebas, pasamos solos a la publicación que falta." },
+  { id: "next", title: "Pasa a la siguiente", text: "Usa «Siguiente publicación» (o las flechas ‹ › y la tecla →). Cuando apruebas, te mostramos cuál sigue y pasamos solos." },
   { id: "finish", title: "Al terminar, envía", text: "Entra aquí para ver un resumen y mandarnos tus cambios. Hasta entonces, nada se envía." },
 ];
 
@@ -68,6 +71,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
   const [undo, setUndo] = useState<{ slideId: string; until: number } | null>(null);
   const [nowMs, setNowMs] = useState(0);
   const [tour, setTour] = useState(false);
+  const [flash, setFlash] = useState<{ to: number; text: string } | null>(null);
   const video = useRef<HTMLVideoElement>(null);
 
   const [drafts, setDrafts] = useState<Record<string, Draft[]>>(() => {
@@ -89,8 +93,9 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
   const approvedN = slides.filter((s) => s.status === "APROBADO").length;
   const missing = slides.filter((s) => !reviewed(s));
   const slideDrafts = draftsOf(slide.id);
-  const sentHere = slide.comments.filter((c) => c.sentAt && !c.resolvedAt);
-  const doneHere = slide.comments.filter((c) => c.sentAt && c.resolvedAt);
+  const sentHere = slide.comments.filter((c) => c.sentAt && !c.resolvedAt && !isStaffNote(c));
+  const doneHere = slide.comments.filter((c) => c.sentAt && c.resolvedAt && !isStaffNote(c));
+  const teamNotes = slide.comments.filter(isStaffNote);
   const canCompare = slide.prevAssets.length > 0 || (slide.prevCopy !== null && slide.copyVersion > 1);
   const nameOf = (s: SlideData) => `Publicación ${s.position}${s.title ? ` · ${s.title}` : ""}`;
 
@@ -115,6 +120,13 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
     return () => window.removeEventListener("keydown", onKey);
   }, [screen, idx, go]);
 
+  // Transición tras aprobar: se muestra «¡Aprobada! Siguiente: …» y pasa sola a la publicación que sigue
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => { go(flash.to); setFlash(null); }, 1800);
+    return () => clearTimeout(t);
+  }, [flash, go]);
+
   // Cuenta regresiva de «Deshacer»
   useEffect(() => {
     if (!undo) return;
@@ -130,7 +142,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
     setDrafts((d) => ({ ...d, [sid]: (d[sid] ?? []).map((x) => (x.key === key ? { ...x, ...patch } : x)) }));
   }, []);
 
-  function addDraft(target: "COPY" | "ART") {
+  function addDraft(target: "COPY" | "ART" | "NOTE") {
     setDrafts((d) => ({ ...d, [slide.id]: [...(d[slide.id] ?? []), { key: uid(), target, body: "", imageNo: target === "ART" && kind === "CAROUSEL" ? imgIdx + 1 : null, artFormat: target === "ART" && slide.kind === "AD" ? "SQUARE" : null, videoSec: "" }] }));
     setChooser(false);
   }
@@ -186,14 +198,13 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
     setNowMs(Date.now());
     if (r.allApproved) { setStatus("APROBADA"); setScreen("approved"); return; }
     const j = nextMissing(idx, list, dr2);
-    if (j >= 0) {
-      setIdx(j); setImgIdx(0); setShowCompare(false); setChooser(false); setSheet(false);
-      setNetwork(channelsOf(list[j].channel)[0] === "INSTAGRAM" ? "INSTAGRAM" : "FACEBOOK");
-    } else setScreen("summary");
+    if (j >= 0) setFlash({ to: j, text: `Siguiente: publicación ${list[j].position} de ${list.length}` }); // pantalla de transición; pasa sola en un momento
+    else setScreen("summary");
   }
 
   async function doUndo() {
     if (!undo) return;
+    setFlash(null);
     setBusy(true);
     const r = await undoApproval(undo.slideId);
     setBusy(false);
@@ -322,7 +333,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
                 <ReviewThumb asset={s.assets[0]} index={i} className="h-14 w-14 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{nameOf(s)}</p>
-                  {d.length > 0 && <p className="truncate text-xs text-zinc-500">{d.map((x) => `${x.target === "COPY" ? "Texto" : "Imagen o video"}: ${x.body.trim().slice(0, 40)}`).join(" · ")}</p>}
+                  {d.length > 0 && <p className="truncate text-xs text-zinc-500">{d.map((x) => `${TARGET_LABEL[x.target]}: ${x.body.trim().slice(0, 40)}`).join(" · ")}</p>}
                 </div>
                 <span className={cn("hidden rounded-full px-3 py-1 text-sm font-semibold sm:inline-block", st.c)}>{st.t}</span>
                 <button type="button" onClick={() => go(i)} className={cn("px-3.5 py-2 text-sm", reviewed(s) ? "btn-outline" : "btn")}>{reviewed(s) ? "Ver" : "Revisar →"}</button>
@@ -354,9 +365,10 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
       {canComment && chooser && (
         <div className="space-y-2.5 rounded-2xl border-2 border-[#007AFF]/40 p-3.5">
           <p className="text-sm font-semibold">¿Qué quieres cambiar?</p>
-          <div className="grid grid-cols-2 gap-2.5">
-            <button type="button" onClick={() => addDraft("COPY")} className="rounded-2xl bg-[#007AFF]/10 px-3 py-4 text-base font-semibold text-[#0058C7] transition-all hover:bg-[#007AFF]/20 active:scale-[0.98] dark:text-[#64A8FF]">✍️ Texto</button>
-            <button type="button" onClick={() => addDraft("ART")} className="rounded-2xl bg-[#007AFF]/10 px-3 py-4 text-base font-semibold text-[#0058C7] transition-all hover:bg-[#007AFF]/20 active:scale-[0.98] dark:text-[#64A8FF]">🖼️ Imagen o video</button>
+          <div className="grid grid-cols-3 gap-2">
+            <button type="button" onClick={() => addDraft("COPY")} className="rounded-2xl bg-[#007AFF]/10 px-2 py-4 text-[15px] font-semibold text-[#0058C7] transition-all hover:bg-[#007AFF]/20 active:scale-[0.98] dark:text-[#64A8FF]">✍️ Texto</button>
+            <button type="button" onClick={() => addDraft("ART")} className="rounded-2xl bg-[#007AFF]/10 px-2 py-4 text-[15px] font-semibold text-[#0058C7] transition-all hover:bg-[#007AFF]/20 active:scale-[0.98] dark:text-[#64A8FF]">🖼️ Imagen o video</button>
+            <button type="button" onClick={() => addDraft("NOTE")} className="rounded-2xl bg-[#007AFF]/10 px-2 py-4 text-[15px] font-semibold text-[#0058C7] transition-all hover:bg-[#007AFF]/20 active:scale-[0.98] dark:text-[#64A8FF]">📝 Nota</button>
           </div>
           <button type="button" className="text-sm text-zinc-500 hover:underline" onClick={() => setChooser(false)}>Cancelar</button>
         </div>
@@ -366,15 +378,34 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
           onPatch={(p) => patchDraft(slide.id, d.key, p)} onRemove={() => removeDraft(slide.id, d)} onPickImage={(n) => { if (n) setImgIdx(n - 1); }} currentVideoSec={() => Math.floor(video.current?.currentTime ?? 0)} />
       ))}
       {sentHere.map((c) => <SentItem key={c.id} c={c} />)}
-      {sentHere.length === 0 && doneHere.length === 0 && slideDrafts.length === 0 && !chooser && <p className="text-sm text-zinc-500">Todavía no has pedido cambios en esta publicación.</p>}
+      {teamNotes.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-sm font-semibold">📝 Notas del equipo</p>
+          {teamNotes.map((n) => (
+            <div key={n.id} className="rounded-2xl bg-black/[0.04] p-3 text-sm dark:bg-white/[0.06]">
+              <p className="mb-1 text-xs text-zinc-500"><strong className="text-foreground">{n.authorName}</strong> · {when(n.createdAt)}{n.resolvedAt ? " · ✔ Atendida" : ""}</p>
+              <p className="whitespace-pre-wrap">{n.body}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {sentHere.length === 0 && doneHere.length === 0 && teamNotes.length === 0 && slideDrafts.length === 0 && !chooser && <p className="text-sm text-zinc-500">Todavía no has pedido cambios en esta publicación.</p>}
       {canComment && slideDrafts.length > 0 && !chooser && (
         <button type="button" className="btn-outline w-full justify-center py-2.5" onClick={() => setChooser(true)}><Plus size={16} /> Otro cambio</button>
       )}
     </>
   );
 
+  // «Siguiente publicación»: botón principal, siempre a la vista junto a Aprobar y Pedir un cambio
+  const isLast = idx === slides.length - 1;
+  const nextLabel = !isLast ? "Siguiente publicación" : status === "PUBLICADA" ? "Terminar y enviar" : null;
+  const goNext = () => (isLast ? setScreen("summary") : go(idx + 1));
+  const nextButton = (cls: string) => nextLabel ? (
+    <button type="button" data-tour="next" className={cls} onClick={goNext}>{nextLabel} <ChevronRight size={18} /></button>
+  ) : null;
+
   return (
-    <div className="space-y-4 pb-36 lg:pb-6">
+    <div className="space-y-4 pb-48 lg:pb-6">
       <header className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
@@ -421,11 +452,6 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
             </div>
           )}
           {showCompare && canCompare && <BeforeAfter prevCopy={slide.copyVersion > 1 ? slide.prevCopy : null} copy={slide.copy} prevAssets={slide.prevAssets} assets={slide.assets} />}
-          <div data-tour="nav" className="flex items-center justify-between gap-3">
-            <button type="button" className="btn-outline px-4 py-2.5" disabled={idx === 0} onClick={() => go(idx - 1)}><ChevronLeft size={16} /> Anterior</button>
-            <span className="text-sm text-zinc-500">{slide.position} / {slides.length}</span>
-            <button type="button" className="btn-outline px-4 py-2.5" disabled={idx === slides.length - 1} onClick={() => go(idx + 1)}>Siguiente <ChevronRight size={16} /></button>
-          </div>
         </section>
 
         <aside className="min-w-0 space-y-4">
@@ -435,17 +461,22 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
               <span className={cn("rounded-full px-3 py-1 text-sm font-semibold", slide.status === "APROBADO" ? "bg-[#34C759]/15 text-[#1E7B3A] dark:text-[#6EE7A0]" : slideDrafts.length ? "bg-[#FF9500]/15 text-[#B25E00] dark:text-[#FFB340]" : slide.status === "AJUSTADO" ? "bg-[#007AFF]/10 text-[#0062CC] dark:text-[#4DA3FF]" : "bg-black/5 text-zinc-600 dark:bg-white/10 dark:text-zinc-300")}>
                 {slide.status === "APROBADO" ? "✔ Aprobada" : slideDrafts.length ? "✏️ Con cambios pedidos" : slide.status === "AJUSTADO" ? "Ya hicimos tus cambios" : "Falta tu respuesta"}
               </span>
+              <span className="ml-auto flex items-center gap-1">
+                <button type="button" aria-label="Publicación anterior" title="Publicación anterior" disabled={idx === 0} onClick={() => go(idx - 1)} className="rounded-xl border border-black/10 p-1.5 hover:bg-black/5 disabled:opacity-30 dark:border-white/15 dark:hover:bg-white/10"><ChevronLeft size={18} /></button>
+                <button type="button" aria-label="Publicación siguiente" title="Publicación siguiente (→)" disabled={idx === slides.length - 1} onClick={() => go(idx + 1)} className="rounded-xl border border-black/10 p-1.5 hover:bg-black/5 disabled:opacity-30 dark:border-white/15 dark:hover:bg-white/10"><ChevronRight size={18} /></button>
+              </span>
             </div>
             {canComment ? (
               <div data-tour="decision" className="hidden gap-2.5 lg:grid">
                 <button type="button" className="btn justify-center bg-[#34C759] py-3.5 text-base" disabled={busy} onClick={() => (slideDrafts.length ? setAskClear(true) : approve())}><Check size={18} /> Aprobar esta publicación</button>
                 <button type="button" className="btn-outline justify-center py-3.5 text-base" onClick={() => { setChooser(true); setSheet(true); }}><Pencil size={17} /> Pedir un cambio</button>
+                {nextButton("btn justify-center py-3.5 text-base")}
                 <p className="text-xs text-zinc-500">Si la apruebas, ya no podrás pedir cambios en ella (tienes 10 segundos para deshacer). Si algo no te convence, pídelo y lo corregimos.</p>
               </div>
             ) : slide.status === "APROBADO" ? (
-              <p className="text-sm text-zinc-600 dark:text-zinc-300">Aprobada por {slide.approvedByName}{slide.approvedAt ? ` · ${when(slide.approvedAt)}` : ""}. Si necesitas un cambio, pídelo en el grupo de trabajo por WhatsApp.</p>
+              <div className="space-y-3"><p className="text-sm text-zinc-600 dark:text-zinc-300">Aprobada por {slide.approvedByName}{slide.approvedAt ? ` · ${when(slide.approvedAt)}` : ""}. Si necesitas un cambio, pídelo en el grupo de trabajo por WhatsApp.</p>{nextButton("btn hidden justify-center py-3.5 text-base lg:flex")}</div>
             ) : (
-              <p className="text-sm text-zinc-500">{status === "PUBLICADA" ? "Esta publicación ya no admite cambios ahora." : "Esta revisión ya no admite cambios ahora."}</p>
+              <div className="space-y-3"><p className="text-sm text-zinc-500">{status === "PUBLICADA" ? "Esta publicación ya no admite cambios ahora." : "Esta revisión ya no admite cambios ahora."}</p>{nextButton("btn hidden justify-center py-3.5 text-base lg:flex")}</div>
             )}
           </div>
 
@@ -464,11 +495,28 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
         </aside>
       </div>
 
-      {/* Barra fija con la decisión (celular) */}
-      {canComment && (
-        <div data-tour="decision" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-2 gap-2.5 border-t border-black/10 bg-background/95 p-3 pb-4 backdrop-blur lg:hidden">
-          <button type="button" className="btn justify-center bg-[#34C759] py-3.5 text-base" disabled={busy} onClick={() => (slideDrafts.length ? setAskClear(true) : approve())}><Check size={18} /> Aprobar</button>
-          <button type="button" className="btn-outline justify-center py-3.5 text-base" onClick={() => { setChooser(true); setSheet(true); }}><Pencil size={17} /> Pedir cambio{slideDrafts.length ? ` (${slideDrafts.length})` : ""}</button>
+      {/* Barra fija con la decisión (celular): Aprobar, Pedir cambio y, debajo, Siguiente publicación */}
+      {(canComment || nextLabel) && (
+        <div data-tour="decision" className="fixed inset-x-0 bottom-0 z-30 space-y-2 border-t border-black/10 bg-background/95 p-3 pb-4 backdrop-blur lg:hidden">
+          {canComment && (
+            <div className="grid grid-cols-2 gap-2.5">
+              <button type="button" className="btn justify-center bg-[#34C759] py-3 text-base" disabled={busy} onClick={() => (slideDrafts.length ? setAskClear(true) : approve())}><Check size={18} /> Aprobar</button>
+              <button type="button" className="btn-outline justify-center py-3 text-base" onClick={() => { setChooser(true); setSheet(true); }}><Pencil size={17} /> Pedir cambio{slideDrafts.length ? ` (${slideDrafts.length})` : ""}</button>
+            </div>
+          )}
+          {nextButton("btn w-full justify-center py-3 text-base")}
+        </div>
+      )}
+
+      {/* Transición al aprobar */}
+      {flash && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm" role="status" aria-live="polite">
+          <div className="card w-full max-w-sm space-y-3 text-center shadow-[0_20px_60px_rgb(0,0,0,0.25)]">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#34C759] text-white"><Check size={36} strokeWidth={3} /></div>
+            <h2 className="text-xl font-semibold tracking-tight">¡Aprobada!</h2>
+            <p className="meta">{flash.text}</p>
+            <button type="button" autoFocus className="btn w-full justify-center" onClick={() => { go(flash.to); setFlash(null); }}>Continuar <ChevronRight size={16} /></button>
+          </div>
         </div>
       )}
 
@@ -531,7 +579,7 @@ function AskedDone({ items, canCompare, comparing, onCompare }: { items: Comment
         {items.map((c) => (
           <li key={c.id} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-stretch">
             <div className="rounded-2xl bg-black/[0.04] p-3 text-sm dark:bg-white/[0.06]">
-              <p className="mb-0.5 text-xs font-semibold text-zinc-500">Pediste · {c.target === "COPY" ? "Texto" : "Imagen o video"}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.artFormat ? ` · medida ${formatLabel(c.artFormat)}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""}</p>
+              <p className="mb-0.5 text-xs font-semibold text-zinc-500">Pediste · {TARGET_LABEL[c.target]}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.artFormat ? ` · medida ${formatLabel(c.artFormat)}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""}</p>
               <p className="whitespace-pre-wrap">{c.body}</p>
             </div>
             <span className="hidden items-center text-zinc-400 sm:flex" aria-hidden>→</span>
@@ -549,7 +597,7 @@ function AskedDone({ items, canCompare, comparing, onCompare }: { items: Comment
 function SentItem({ c }: { c: CommentData }) {
   return (
     <div className="rounded-2xl border border-black/5 p-3 text-sm dark:border-white/10">
-      <p className="mb-1 text-xs text-zinc-500"><strong className="text-foreground">{c.target === "COPY" ? "Texto" : "Imagen o video"}</strong> · {c.round > 1 ? `Revisión ${c.round}` : "Primera revisión"}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.artFormat ? ` · medida ${formatLabel(c.artFormat)}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""} · {c.sentAt ? when(c.sentAt) : ""}</p>
+      <p className="mb-1 text-xs text-zinc-500"><strong className="text-foreground">{TARGET_LABEL[c.target]}</strong> · {c.round > 1 ? `Revisión ${c.round}` : "Primera revisión"}{c.imageNo ? ` · imagen ${c.imageNo}` : ""}{c.artFormat ? ` · medida ${formatLabel(c.artFormat)}` : ""}{c.videoSec != null ? ` · video ${fmtSec(c.videoSec)}` : ""} · {c.sentAt ? when(c.sentAt) : ""}</p>
       <p className="whitespace-pre-wrap">{c.body}</p>
       {c.resolvedAt && <p className="mt-2 rounded-lg bg-[#34C759]/10 px-2.5 py-1.5 text-xs font-medium text-[#248A3D] dark:text-[#30D158]">✔ Lo hicimos{c.resolvedNote ? `: ${c.resolvedNote}` : ""}</p>}
     </div>
@@ -593,7 +641,7 @@ function DraftCard({ slideId, draft, kind, assets, altFormats, editable, onPatch
   return (
     <div className="space-y-2.5 rounded-2xl border-2 border-[#007AFF]/40 p-3.5">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold">{draft.target === "COPY" ? "✍️ Cambio en el texto" : "🖼️ Cambio en la imagen o el video"}</p>
+        <p className="text-sm font-semibold">{draft.target === "COPY" ? "✍️ Cambio en el texto" : draft.target === "ART" ? "🖼️ Cambio en la imagen o el video" : "📝 Nota"}</p>
         {editable && <button type="button" aria-label="Quitar este cambio" onClick={onRemove} className="rounded-lg p-1.5 text-[#FF3B30] hover:bg-[#FF3B30]/10"><Trash2 size={16} /></button>}
       </div>
       {draft.target === "ART" && altFormats.length > 1 && (
@@ -626,7 +674,7 @@ function DraftCard({ slideId, draft, kind, assets, altFormats, editable, onPatch
           <input className="input !w-28 !py-2 text-sm" aria-label="Minuto y segundo del video" inputMode="numeric" placeholder="o escríbelo: 0:12" value={draft.videoSec} onChange={(e) => onPatch({ videoSec: e.target.value })} />
         </div>
       )}
-      <textarea className="input min-h-[96px] text-base" maxLength={MAX_COMMENT} autoFocus={!draft.id && !draft.body} value={draft.body} readOnly={!editable} onChange={(e) => onPatch({ body: e.target.value })} placeholder={draft.target === "COPY" ? "¿Qué quieres cambiar del texto?" : "¿Qué quieres cambiar de la imagen o el video?"} />
+      <textarea className="input min-h-[96px] text-base" maxLength={MAX_COMMENT} autoFocus={!draft.id && !draft.body} value={draft.body} readOnly={!editable} onChange={(e) => onPatch({ body: e.target.value })} placeholder={draft.target === "COPY" ? "¿Qué quieres cambiar del texto?" : draft.target === "ART" ? "¿Qué quieres cambiar de la imagen o el video?" : "Escribe tu nota: algo que no es del texto ni de la imagen (fechas, permisos, dudas…)"} />
       <p className="text-xs text-zinc-500">
         {state === "saving" && "Guardando…"}{state === "saved" && "✔ Guardado automáticamente"}{state === "idle" && "Se guarda solo al escribir"}
         {state === "error" && <span className="text-destructive">{err ?? "No se pudo guardar"}</span>}

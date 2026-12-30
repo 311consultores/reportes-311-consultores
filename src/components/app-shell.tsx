@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Building2, ChevronDown, ChevronsLeft, ChevronsRight, Home, MoreHorizontal, FileSignature, HandCoins, Presentation, FileText, Gamepad2, Gauge, HardDrive, KanbanSquare, Menu, Smartphone, StickyNote, Receipt, ScrollText, Settings, Sparkles, Users, UserPlus, Wallet, X,
+  Building2, ChevronDown, ChevronsLeft, ChevronsRight, Home, FileSignature, HandCoins, Presentation, FileText, Gamepad2, Gauge, HardDrive, KanbanSquare, Menu, Smartphone, StickyNote, Receipt, ScrollText, Settings, Sparkles, Users, UserPlus, Wallet, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ScrollToTop } from "@/components/scroll-to-top";
@@ -51,11 +51,6 @@ function NavLink({ it, path, collapsed }: { it: NavItem; path: string; collapsed
 
 function Group({ group, open, onToggle, path, collapsed }: { group: NavGroup; open: boolean; onToggle: () => void; path: string; collapsed: boolean }) {
   const total = group.items.reduce((s, i) => s + (i.badge ?? 0), 0);
-  const main = group.items.filter((i) => !i.more);
-  const extra = group.items.filter((i) => i.more);
-  const extraActive = extra.some((i) => isActive(path, i.href));
-  const [moreOpen, setMoreOpen] = useState(false);
-  const showMore = moreOpen || extraActive;
   const expanded = collapsed || open || !group.title; // en modo íconos se ven todas las opciones
   return (
     <div>
@@ -76,22 +71,7 @@ function Group({ group, open, onToggle, path, collapsed }: { group: NavGroup; op
       {collapsed && group.title && <div className="mx-3 my-1 border-t border-black/5 dark:border-white/10" />}
       {expanded && (
         <div className="mt-0.5 space-y-0.5">
-          {main.map((it) => <NavLink key={it.href} it={it} path={path} collapsed={collapsed} />)}
-          {extra.length > 0 && !collapsed && (
-            <>
-              <button
-                type="button"
-                onClick={() => setMoreOpen((m) => !m)}
-                aria-expanded={showMore}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-500 transition-all duration-200 ease-out hover:bg-black/5 dark:hover:bg-white/10"
-              >
-                <MoreHorizontal size={16} /> {showMore ? "Menos" : "Más"}
-                {!showMore && extra.some((i) => i.badge) && <Badge n={extra.reduce((s, i) => s + (i.badge ?? 0), 0)} className="ml-auto" />}
-              </button>
-              {showMore && extra.map((it) => <NavLink key={it.href} it={it} path={path} collapsed={false} />)}
-            </>
-          )}
-          {extra.length > 0 && collapsed && extra.map((it) => <NavLink key={it.href} it={it} path={path} collapsed />)}
+          {group.items.map((it) => <NavLink key={it.href} it={it} path={path} collapsed={collapsed} />)}
         </div>
       )}
     </div>
@@ -118,19 +98,16 @@ export function AppShell({
   const path = usePathname();
   const all = [...groups, ...bottomGroups];
   const activeGroup = all.filter((g) => g.title).find((g) => g.items.some((i) => isActive(path, i.href)))?.id;
+  // Menú tipo acordeón: al abrir un grupo, los demás se cierran
   const [openMap, setOpenMap] = useState<Record<string, boolean>>(() => Object.fromEntries(all.map((g) => [g.id, g.id === activeGroup])));
   const [drawer, setDrawer] = useState(false);
   const [savedCollapsed, setCollapsed] = useState(false);
   const [desktop, setDesktop] = useState(false);
   const collapsed = savedCollapsed && desktop; // el modo íconos solo aplica en computadora; el menú de celular siempre es completo
 
-  // Se recuerdan los grupos abiertos y el modo íconos (por navegador)
+  // Se recuerda el modo íconos (por navegador)
   useEffect(() => {
-    try {
-      const saved = JSON.parse(read("nav_open") ?? "null");
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- se restauran las preferencias guardadas del navegador
-      if (saved && typeof saved === "object") setOpenMap((m) => ({ ...m, ...saved }));
-    } catch { /* valor dañado */ }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- se restaura la preferencia guardada del navegador
     setCollapsed(read("nav_collapsed") === "1");
     const mq = window.matchMedia("(min-width: 1024px)");
     const sync = () => setDesktop(mq.matches);
@@ -138,25 +115,16 @@ export function AppShell({
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
-  const saveOpen = (m: Record<string, boolean>) => write("nav_open", JSON.stringify(m));
 
-  // Al entrar a una pantalla nueva: su grupo se abre (sin cerrar los demás) y el menú móvil se cierra
+  // Al entrar a una pantalla nueva: se abre solo su grupo (los demás se cierran) y el menú móvil se cierra
   const [seenPath, setSeenPath] = useState(path);
   if (seenPath !== path) {
     setSeenPath(path);
     setDrawer(false);
-    if (activeGroup && !openMap[activeGroup]) {
-      const next = { ...openMap, [activeGroup]: true };
-      setOpenMap(next);
-      saveOpen(next);
-    }
+    if (activeGroup && !openMap[activeGroup]) setOpenMap(Object.fromEntries(all.map((g) => [g.id, g.id === activeGroup])));
   }
 
-  const toggle = (id: string) => {
-    const next = { ...openMap, [id]: !openMap[id] };
-    setOpenMap(next);
-    saveOpen(next);
-  };
+  const toggle = (id: string) => setOpenMap(Object.fromEntries(all.map((g) => [g.id, g.id === id ? !openMap[id] : false])));
   const toggleCollapsed = () => { setCollapsed(!savedCollapsed); write("nav_collapsed", savedCollapsed ? "0" : "1"); };
 
   // Atajos del buscador: ir a cada pantalla del menú + acciones frecuentes
@@ -190,15 +158,23 @@ export function AppShell({
             <button type="button" aria-label="Cerrar menú" onClick={() => setDrawer(false)} className="rounded-xl p-1.5 hover:bg-black/5 lg:hidden dark:hover:bg-white/10">
               <X size={18} />
             </button>
-            <button type="button" aria-label={collapsed ? "Expandir menú" : "Contraer menú"} title={collapsed ? "Expandir menú" : "Contraer menú"} onClick={toggleCollapsed}
-              className="hidden rounded-xl p-1.5 text-zinc-500 transition-all duration-200 ease-out hover:bg-black/5 lg:block dark:hover:bg-white/10">
-              {collapsed ? <ChevronsRight size={18} /> : <ChevronsLeft size={18} />}
-            </button>
           </div>
           <nav data-tour="menu" aria-label="Menú principal" className="flex-1 space-y-2 overflow-y-auto">
             {groups.map((g) => <Group key={g.id} group={g} open={!!openMap[g.id]} onToggle={() => toggle(g.id)} path={path} collapsed={collapsed} />)}
           </nav>
           <div className="space-y-2 border-t border-black/5 pt-3 dark:border-white/10">
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-label={collapsed ? "Expandir menú" : "Contraer menú"}
+              title={collapsed ? "Expandir menú" : "Contraer menú"}
+              className={cn(
+                "hidden w-full items-center rounded-xl text-sm font-medium text-zinc-600 transition-all duration-200 ease-out hover:bg-black/5 active:scale-[0.98] lg:flex dark:text-zinc-300 dark:hover:bg-white/10",
+                collapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2.5",
+              )}
+            >
+              {collapsed ? <ChevronsRight size={18} /> : <><ChevronsLeft size={18} /> Contraer menú</>}
+            </button>
             {bottomGroups.map((g) => <Group key={g.id} group={g} open={!!openMap[g.id]} onToggle={() => toggle(g.id)} path={path} collapsed={collapsed} />)}
             <div className={cn(collapsed && "lg:hidden")}>{footer}</div>
           </div>

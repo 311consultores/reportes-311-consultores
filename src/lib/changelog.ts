@@ -2,6 +2,14 @@
 export type ChangeEntry = { id: string; date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: "e39", date: "2026-12-31", title: "Menú más claro y revisiones más ágiles", items: [
+    "Menú lateral: vuelve a abrirse un solo grupo a la vez (al abrir uno, se cierran los demás) y se quitó «Más / Menos»: cada grupo muestra todas sus opciones.",
+    "El botón para contraer el menú ahora es un botón claro con texto («Contraer menú») y se puede seguir usando el modo de solo íconos.",
+    "Revisiones, vista del cliente: «Siguiente publicación» es ahora un botón principal, siempre a la vista junto a «Aprobar» y «Pedir un cambio». También hay flechas ‹ › junto al título y la tecla →. Al aprobar aparece «¡Aprobada! Siguiente: publicación N de M».",
+    "Nuevo tipo de comentario «Nota» para temas que no son de texto ni de imagen. La escriben el cliente y el equipo, se guarda en la publicación donde se escribe y se puede marcar como atendida. Las notas del cliente generan una subtarea, igual que los demás cambios.",
+    "Revisiones, equipo: «Ajustes pedidos» queda debajo del copy y del arte nuevo, y arriba de cada publicación aparece «Ajustes pendientes (N)».",
+    "El copy de los ajustes ya no se guarda como «Versión 2»: se guarda solo mientras escribes. Las versiones anteriores se consultan con el botón discreto «Consulta historial» (fecha, hora y autor).",
+  ] },
   { id: "e38", date: "2026-12-31", title: "Accesibilidad y ayuda en cada pantalla", items: [
     "Botón «?» arriba a la derecha en cada pantalla: explica para qué sirve, cómo se usa y trae un consejo. Desde ahí también puedes repetir el recorrido de bienvenida y descargar el manual de tu perfil en PDF.",
     "Recorrido de bienvenida la primera vez que entras al Inicio: te muestra tu menú, el buscador y la ayuda según tu rol.",

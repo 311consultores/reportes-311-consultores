@@ -282,7 +282,7 @@ export async function startReview(reviewId: string): Promise<Res> {
   return { ok: true };
 }
 
-type CommentInput = { id?: string; slideId: string; target: "COPY" | "ART"; body: string; imageNo?: number | null; videoSec?: number | null; artFormat?: string | null };
+type CommentInput = { id?: string; slideId: string; target: "COPY" | "ART" | "NOTE"; body: string; imageNo?: number | null; videoSec?: number | null; artFormat?: string | null };
 
 /** Autoguardado de un comentario del cliente (borrador hasta que envíe sus ajustes). */
 export async function saveComment(input: CommentInput): Promise<Res & { id?: string }> {
@@ -292,7 +292,7 @@ export async function saveComment(input: CommentInput): Promise<Res & { id?: str
   try { ({ user, review } = await clientReview(slide.reviewId)); } catch (e) { return { error: (e as Error).message }; }
   if (review.status !== "PUBLICADA") return { error: "Esta revisión ya no admite comentarios" };
   if (slide.status !== "PENDIENTE" && slide.status !== "AJUSTADO") return { error: "Este slide ya no admite comentarios" };
-  if (input.target !== "COPY" && input.target !== "ART") return { error: "Comentario no válido" };
+  if (input.target !== "COPY" && input.target !== "ART" && input.target !== "NOTE") return { error: "Comentario no válido" };
   const body = input.body.trim();
   if (!body) return { error: "Escribe el comentario" };
   if (body.length > MAX_COMMENT) return { error: `El comentario no puede pasar de ${MAX_COMMENT} caracteres` };
@@ -426,15 +426,18 @@ export async function sendAdjustments(reviewId: string): Promise<Res & { count?:
 
   const copyN = drafts.filter((d) => d.target === "COPY").length;
   const artN = drafts.filter((d) => d.target === "ART").length;
+  const noteN = drafts.filter((d) => d.target === "NOTE").length;
   const owners = await createAdjustmentTask(review, drafts, slides);
   // Quien atiende los ajustes ya recibe el aviso de su tarea; aquí solo se avisa a quienes gestionan
   await notifyUsers((await teamRecipients(review)).filter((id) => !owners.includes(id)), {
     actorId: null, kind: "REVIEW_SENT", title: `${user.name} envió ajustes: ${review.title}`,
-    body: `${copyN} de copy · ${artN} de arte (ronda ${review.round})`, link: `/revisiones/${reviewId}`,
+    body: `${copyN} de copy · ${artN} de arte${noteN ? ` · ${noteN} nota(s)` : ""} (ronda ${review.round})`, link: `/revisiones/${reviewId}`,
   });
   refresh(reviewId);
   return { ok: true, count: drafts.length };
 }
+
+const TARGET_ORDER = { COPY: 0, ART: 1, NOTE: 2 } as const;
 
 // ---------- Tarea de ajustes (una por ronda, con una subtarea por comentario) ----------
 type ReviewRow = NonNullable<Awaited<ReturnType<typeof prisma.review.findFirst>>>;
@@ -444,14 +447,14 @@ const snippet = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).t
 /** Crea la tarea del equipo por los ajustes del cliente. Devuelve a quién se asignó. */
 async function createAdjustmentTask(
   review: ReviewRow,
-  comments: { id: string; slideId: string; target: "COPY" | "ART"; body: string; imageNo: number | null; videoSec: number | null; artFormat?: string | null; createdAt: Date }[],
+  comments: { id: string; slideId: string; target: "COPY" | "ART" | "NOTE"; body: string; imageNo: number | null; videoSec: number | null; artFormat?: string | null; createdAt: Date }[],
   slides: { id: string; position: number; title?: string | null }[],
 ): Promise<string[]> {
   const area = await prisma.area.upsert({ where: { name: "REDES Y ADS" }, create: { name: "REDES Y ADS", color: "#AF52DE" }, update: {} });
   const pos = new Map(slides.map((s) => [s.id, s.position]));
   const titles = new Map(slides.map((s) => [s.id, s.title]));
-  const sorted = [...comments].sort((a, b) => (pos.get(a.slideId)! - pos.get(b.slideId)!) || (a.target === b.target ? a.createdAt.getTime() - b.createdAt.getTime() : a.target === "COPY" ? -1 : 1));
-  const ownerOf = (t: "COPY" | "ART") => (t === "COPY" ? review.copyUserId : review.artUserId);
+  const sorted = [...comments].sort((a, b) => (pos.get(a.slideId)! - pos.get(b.slideId)!) || (a.target === b.target ? a.createdAt.getTime() - b.createdAt.getTime() : TARGET_ORDER[a.target] - TARGET_ORDER[b.target]));
+  const ownerOf = (t: "COPY" | "ART" | "NOTE") => (t === "COPY" ? review.copyUserId : t === "ART" ? review.artUserId : review.copyUserId ?? review.artUserId);
   const owners = [...new Set(sorted.map((c) => ownerOf(c.target)).filter((x): x is string => !!x))];
   const assignees = owners.length ? owners : [review.createdById];
   const title = `Ajustes · ${review.title} · Ronda ${review.round}`.slice(0, 191);
@@ -466,7 +469,7 @@ async function createAdjustmentTask(
       assignees: { create: assignees.map((userId) => ({ userId })) },
       subtasks: {
         create: sorted.map((c, i) => ({
-          title: `${slideName(pos.get(c.slideId)!, titles.get(c.slideId))} · ${c.target === "COPY" ? "COPY" : "ARTE"}${c.imageNo ? ` (imagen ${c.imageNo})` : ""}${c.artFormat ? ` (medida ${formatLabel(c.artFormat)})` : ""}${c.videoSec != null ? ` (video ${fmtSec(c.videoSec)})` : ""} — ${snippet(c.body.replace(/\s+/g, " "), 120)}`.slice(0, 191),
+          title: `${slideName(pos.get(c.slideId)!, titles.get(c.slideId))} · ${c.target === "COPY" ? "COPY" : c.target === "ART" ? "ARTE" : "NOTA"}${c.imageNo ? ` (imagen ${c.imageNo})` : ""}${c.artFormat ? ` (medida ${formatLabel(c.artFormat)})` : ""}${c.videoSec != null ? ` (video ${fmtSec(c.videoSec)})` : ""} — ${snippet(c.body.replace(/\s+/g, " "), 120)}`.slice(0, 191),
           assigneeId: ownerOf(c.target), position: i, reviewSlideId: c.slideId, reviewCommentId: c.id,
         })),
       },
@@ -493,7 +496,8 @@ async function createAdjustmentTask(
 
 /** Ajustes de la ronda en curso: cuántos faltan por hacer y qué tipo son. */
 async function roundStatus(review: { id: string; round: number }) {
-  const list = await prisma.reviewComment.findMany({ where: { reviewId: review.id, round: review.round, sentAt: { not: null } }, include: { slide: { select: { position: true, title: true } } }, orderBy: { createdAt: "asc" } });
+  // Las notas que escribe el equipo no son ajustes del cliente: no cuentan como pendientes
+  const list = await prisma.reviewComment.findMany({ where: { reviewId: review.id, round: review.round, sentAt: { not: null }, NOT: { target: "NOTE", authorId: { not: null } } }, include: { slide: { select: { position: true, title: true } } }, orderBy: { createdAt: "asc" } });
   return { list, pending: list.filter((c) => !c.resolvedAt).length, copy: list.some((c) => c.target === "COPY"), art: list.some((c) => c.target === "ART") };
 }
 
@@ -503,7 +507,8 @@ export async function resolveComment(commentId: string, done: boolean, note?: st
   const c = isUuid(commentId) ? await prisma.reviewComment.findUnique({ where: { id: commentId } }) : null;
   const review = c ? await prisma.review.findFirst({ where: { id: c.reviewId, ...reviewScope(user) } }) : null;
   if (!c || !review) return { error: "Comentario no encontrado" };
-  if (review.status !== "EN_AJUSTES" || !c.sentAt || c.round !== review.round) return { error: "Este ajuste ya no se puede cambiar" };
+  const staffNote = c.target === "NOTE" && !!c.authorId; // las notas del equipo se atienden en cualquier momento
+  if (!staffNote && (review.status !== "EN_AJUSTES" || !c.sentAt || c.round !== review.round)) return { error: "Este ajuste ya no se puede cambiar" };
   const cleanNote = note?.trim().slice(0, 500) || null;
   await prisma.$transaction([
     prisma.reviewComment.update({ where: { id: c.id }, data: { resolvedAt: done ? new Date() : null, resolvedById: done ? user.id : null, resolvedNote: done ? cleanNote : null } }),
@@ -526,21 +531,78 @@ async function autoResolve(slide: { id: string; reviewId: string; review: { roun
   revalidatePath("/tareas");
 }
 
-/** Guarda una versión nueva del copy (la anterior queda en el historial). */
-export async function saveSlideCopy(slideId: string, text: string): Promise<Res> {
+/**
+ * Autoguardado del copy durante los ajustes. No crea «versiones» a mano: cada cambio guardado queda en el historial
+ * (con fecha, hora y autor; los guardados seguidos de la misma persona en 3 minutos se juntan en una sola línea).
+ * El texto que vio el cliente al empezar la ronda se conserva una vez por ronda para el «Antes / Ahora».
+ * Al terminar de escribir (`finalize`), los ajustes de copy de la ronda se marcan como hechos.
+ */
+export async function autosaveSlideCopy(slideId: string, text: string, finalize = false): Promise<Res> {
   const loaded = await adjustableSlide(slideId, "adjust");
   if ("error" in loaded) return { error: loaded.error };
   const { slide, user } = loaded;
   const next = text.trim();
   if (!next) return { error: "El copy no puede quedar vacío" };
   if (next.length > MAX_COPY) return { error: `El copy no puede pasar de ${MAX_COPY} caracteres` };
-  if (next === slide.copy.trim()) return { ok: true };
-  await prisma.$transaction([
-    prisma.reviewCopyVersion.create({ data: { slideId: slide.id, version: slide.copyVersion, text: slide.copy } }),
-    prisma.reviewSlide.update({ where: { id: slide.id }, data: { copy: next, copyVersion: slide.copyVersion + 1 } }),
-  ]);
-  await autoResolve(slide, "COPY", user.id);
+  if (next !== slide.copy.trim()) {
+    const round = slide.review.round;
+    const snap = await prisma.reviewCopyVersion.findFirst({ where: { slideId: slide.id, round }, select: { id: true } });
+    const last = await prisma.reviewCopyEdit.findFirst({ where: { slideId: slide.id }, orderBy: { createdAt: "desc" } });
+    const merge = !!last && last.authorId === user.id && Date.now() - last.createdAt.getTime() < 3 * 60_000;
+    await prisma.$transaction([
+      ...(snap ? [] : [prisma.reviewCopyVersion.create({ data: { slideId: slide.id, version: slide.copyVersion, text: slide.copy, round } })]),
+      prisma.reviewSlide.update({ where: { id: slide.id }, data: snap ? { copy: next } : { copy: next, copyVersion: slide.copyVersion + 1 } }),
+      merge
+        ? prisma.reviewCopyEdit.update({ where: { id: last!.id }, data: { text: next, createdAt: new Date() } })
+        : prisma.reviewCopyEdit.create({ data: { slideId: slide.id, text: next, authorId: user.id, authorName: user.name } }),
+    ]);
+  }
+  if (finalize) {
+    await autoResolve(slide, "COPY", user.id);
+    refresh(slide.reviewId); // solo al terminar: refrescar mientras se escribe pisaría lo que la persona está tecleando
+  }
+  return { ok: true };
+}
+
+export type CopyHistoryItem = { id: string; at: string; by: string; text: string; label: string };
+
+/** «Consulta historial»: las versiones anteriores del copy de un slide (solo lectura). */
+export async function getCopyHistory(slideId: string): Promise<Res & { items?: CopyHistoryItem[] }> {
+  const user = await requireUser([...REVIEW_STAFF]);
+  const slide = isUuid(slideId) ? await prisma.reviewSlide.findUnique({ where: { id: slideId }, include: { copyVersions: true, copyEdits: true } }) : null;
+  const ok = slide ? await prisma.review.findFirst({ where: { id: slide.reviewId, ...reviewScope(user) }, select: { id: true } }) : null;
+  if (!slide || !ok) return { error: "No se encontró la publicación. Recarga la pantalla e inténtalo de nuevo." };
+  const items: CopyHistoryItem[] = [
+    ...slide.copyVersions.map((v) => ({ id: `v${v.id}`, at: v.createdAt.toISOString(), by: "Texto anterior", text: v.text, label: v.round ? `Texto que vio el cliente (ronda ${v.round})` : `Versión ${v.version}` })),
+    ...slide.copyEdits.map((e) => ({ id: `e${e.id}`, at: e.createdAt.toISOString(), by: e.authorName ?? "Equipo", text: e.text, label: "Cambio guardado" })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  return { ok: true, items };
+}
+
+/** El equipo deja una nota en una publicación (tema que no es de copy ni de arte). La ve también el cliente. */
+export async function addStaffNote(slideId: string, body: string): Promise<Res> {
+  const user = await requireUser([...REVIEW_STAFF]);
+  const slide = isUuid(slideId) ? await prisma.reviewSlide.findUnique({ where: { id: slideId }, include: { review: true } }) : null;
+  const ok = slide ? await prisma.review.findFirst({ where: { id: slide.reviewId, ...reviewScope(user) }, select: { id: true } }) : null;
+  if (!slide || !ok) return { error: "No se encontró la publicación. Recarga la pantalla e inténtalo de nuevo." };
+  if (slide.review.status === "BORRADOR") return { error: "Las notas se pueden escribir cuando la revisión ya se publicó al cliente." };
+  const text = body.trim();
+  if (!text) return { error: "Escribe la nota" };
+  if (text.length > MAX_COMMENT) return { error: `La nota no puede pasar de ${MAX_COMMENT} caracteres` };
+  await prisma.reviewComment.create({ data: { reviewId: slide.reviewId, slideId: slide.id, target: "NOTE", round: slide.review.round, authorId: user.id, authorName: user.name, body: text, sentAt: new Date() } });
   refresh(slide.reviewId);
+  return { ok: true };
+}
+
+/** Quita una nota del equipo (quien la escribió o el Administrador). */
+export async function deleteStaffNote(commentId: string): Promise<Res> {
+  const user = await requireUser([...REVIEW_STAFF]);
+  const c = isUuid(commentId) ? await prisma.reviewComment.findUnique({ where: { id: commentId } }) : null;
+  const ok = c ? await prisma.review.findFirst({ where: { id: c.reviewId, ...reviewScope(user) }, select: { id: true } }) : null;
+  if (!c || !ok || c.target !== "NOTE" || !c.authorId) return { error: "Esa nota ya no existe. Recarga la pantalla." };
+  if (c.authorId !== user.id && user.role !== "ADMIN") return { error: "Solo quien escribió la nota o el Administrador puede quitarla." };
+  await prisma.reviewComment.delete({ where: { id: c.id } });
+  refresh(c.reviewId);
   return { ok: true };
 }
 
@@ -596,8 +658,8 @@ export async function sendToClient(reviewId: string): Promise<Res & { dryRun?: b
     const mail = reviewAdjustedEmail({
       clientName: full.client.companyName, title: review.title, round: review.round,
       items: st.list.map((c) => true
-        ? `Publicación ${c.slide.position}${c.slide.title ? ` · ${c.slide.title}` : ""} · ${c.target === "COPY" ? "Texto" : "Imagen o video"}: ${snippet(c.body.replace(/\s+/g, " "), 100)}`
-        : `${slideName(c.slide.position, c.slide.title)} · ${c.target === "COPY" ? "Copy" : "Arte"}: ${snippet(c.body.replace(/\s+/g, " "), 100)}`),
+        ? `Publicación ${c.slide.position}${c.slide.title ? ` · ${c.slide.title}` : ""} · ${c.target === "COPY" ? "Texto" : c.target === "ART" ? "Imagen o video" : "Nota"}: ${snippet(c.body.replace(/\s+/g, " "), 100)}`
+        : `${slideName(c.slide.position, c.slide.title)} · ${c.target === "COPY" ? "Copy" : c.target === "ART" ? "Arte" : "Nota"}: ${snippet(c.body.replace(/\s+/g, " "), 100)}`),
       link: await reviewLink(review.id), withLogo: !!logo, newUx: true,
     });
     const r = await sendMail({ to: splitEmails(review.notifyEmails), ...mail, inline: logo ? [{ cid: "logo311", content: logo.data, contentType: logo.contentType, filename: `logo.${logo.format}` }] : undefined });
