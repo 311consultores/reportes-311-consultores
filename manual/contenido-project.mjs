@@ -296,3 +296,6 @@ aplicarE36(secciones);
 
 import { aplicarE37 } from "./contenido-e37.mjs";
 aplicarE37(secciones);
+
+import { aplicarE38 } from "./contenido-e38.mjs";
+aplicarE38(secciones);

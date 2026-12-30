@@ -637,6 +637,13 @@ Pulsa **Save** y luego **Restart**. Abre https://reportes.311consultores.com e i
 - **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar; no hay nada en la base de datos que deshacer.
 - **Manuales:** Editor v4.3, ADMINISTRADOR v3.3 y PROJECT 311 v3.3.
 
+### Evolutivo 38 (31 dic 2026) — Accesibilidad y ayuda en cada pantalla
+- **Sin migración nueva.** Subir `app.zip` (carpeta `app` adentro; se extrae en `reportes311/` para que quede `reportes311/app/server.js`), reiniciar en *Setup Node.js App* y abrir `/api/health`. El paquete ahora incluye los manuales en PDF (carpeta `app/manuales`), por eso pesa cerca de 98 MB.
+- **Qué incluye:** botón «?» con ayuda en cada pantalla, recorrido de bienvenida por rol (primera vez en Inicio), descarga del manual desde el «?» (`/api/manual`, solo con sesión; TEAM 311 y CLIENTE no tienen manual), «?» en Finanzas › Porcentajes y en Desempeño, texto grande en *Mi perfil › Apariencia* (se guarda en la tabla `AppSetting`, clave `text_size:<id de usuario>`), mejor contraste, foco en ventanas emergentes, zonas de toque más grandes en celular y mensajes de error más claros.
+- **Qué probar:** el recorrido con un usuario que no lo haya visto, el «?» en varias pantallas, la descarga del manual, «Texto grande», Esc en una ventana emergente y el modo oscuro.
+- **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar; no hay nada en la base de datos que deshacer (el ajuste de texto grande queda guardado y se ignora).
+- **Manuales:** Editor v4.4, ADMINISTRADOR v3.4 y PROJECT 311 v3.4.
+
 ## 10. Respaldos
 
 - Base de datos: cPanel, *Backup*, o un *Cron Job* con `mysqldump`. Descarga una copia fuera del hosting con frecuencia.
