@@ -93,7 +93,7 @@ export function ReportSearch() {
               }}
               className={cn("block w-full px-4 py-2.5 text-left transition-colors duration-150", i === active && "bg-[#007AFF]/10")}
             >
-              <span className="block text-sm font-medium text-[#007AFF]">{h.folio}</span>
+              <span className="block text-sm font-medium text-[#0066CC] dark:text-[#4DA3FF]">{h.folio}</span>
               <span className="block text-sm">{h.client} · {h.project}</span>
               {h.match && <span className="block truncate text-xs text-zinc-500">{h.match}</span>}
             </button>

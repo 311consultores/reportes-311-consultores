@@ -191,7 +191,7 @@ export function TaskChat({ taskId, meId }: { taskId: string; meId: string }) {
                 <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">{g.name}</p>
                 <div className="flex flex-wrap gap-0.5">
                   {g.items.map((e, i) => (
-                    <button key={i} type="button" className="rounded-lg p-1 text-xl hover:bg-black/5 dark:hover:bg-white/10" onClick={() => editor?.chain().focus().insertContent(e).run()}>{e}</button>
+                    <button key={i} type="button" className="rounded-lg p-1 text-xl hover:bg-black/5 dark:hover:bg-white/10" aria-label={`Insertar ${e}`} onClick={() => editor?.chain().focus().insertContent(e).run()}>{e}</button>
                   ))}
                 </div>
               </div>

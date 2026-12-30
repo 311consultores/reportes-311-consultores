@@ -1,3 +1,4 @@
+import { HelpTip } from "@/components/help-tip";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
@@ -16,10 +17,22 @@ function Dot({ light }: { light: Light }) {
   return <span title={LIGHT_TEXT[light]} aria-label={LIGHT_TEXT[light]} className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: COLORS[light] }} />;
 }
 
+const HINTS: Record<string, string> = {
+  "Retraso promedio": "Cuánto se tardaron en promedio las tareas que se entregaron después de su fecha.",
+  "Tiempo de respuesta": "Cuánto pasa desde que se asigna una tarea hasta que alguien la pone «En proceso».",
+  "Subtareas completadas": "De las subtareas que tenían las tareas entregadas, qué porcentaje estaba marcado al entregar.",
+  "Abiertas ahora": "Tareas que siguen sin aceptarse. El color indica si hay vencidas (rojo) o por vencer en 12 horas (ámbar).",
+  "Reportes terminados": "Reportes que el equipo marcó como terminados en el periodo.",
+  "Tareas creadas": "Tareas nuevas que se asignaron en el periodo.",
+  "Terminados": "Reportes marcados como terminados en el periodo.",
+  "Enviados": "Reportes que ya se mandaron al cliente.",
+  "Mensajes en el periodo": "Mensajes escritos en el chat de las tareas.",
+};
 function Tile({ label, value, sub, light, hint }: { label: string; value: string; sub?: string; light?: Light; hint?: string }) {
+  const tip = hint ?? HINTS[label];
   return (
-    <div className="card space-y-1 p-4" title={hint}>
-      <p className="flex items-center gap-2 text-xs font-medium text-zinc-500">{light && <Dot light={light} />}{label}</p>
+    <div className="card space-y-1 p-4">
+      <p className="flex items-center gap-2 text-xs font-medium text-zinc-500">{light && <Dot light={light} />}{label}{tip && <HelpTip text={tip} label={`¿Qué mide ${label}?`} />}</p>
       <p className="text-2xl font-semibold tracking-tight">{value}</p>
       {sub && <p className="meta text-xs">{sub}</p>}
     </div>

@@ -72,7 +72,7 @@ export function BaulApp({ notes, labels, clients, tasks, people, isOps, openId }
   }
 
   const navBtn = (id: Section, label: string, icon: React.ReactNode, count?: number) => (
-    <button key={id} type="button" onClick={() => { setSection(id); setQ(""); }} aria-current={section === id && !nq} className={cn("flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium transition-all duration-200 ease-out", section === id && !nq ? "bg-[#007AFF]/10 text-[#007AFF]" : "hover:bg-black/5 dark:hover:bg-white/10")}>
+    <button key={id} type="button" onClick={() => { setSection(id); setQ(""); }} aria-current={section === id && !nq} className={cn("flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium transition-all duration-200 ease-out", section === id && !nq ? "bg-[#007AFF]/10 text-[#0066CC] dark:text-[#4DA3FF]" : "hover:bg-black/5 dark:hover:bg-white/10")}>
       {icon} <span className="flex-1 truncate">{label}</span>{count ? <span className="text-xs text-zinc-500">{count}</span> : null}
     </button>
   );

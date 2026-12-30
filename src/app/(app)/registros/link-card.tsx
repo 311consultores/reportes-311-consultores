@@ -49,7 +49,7 @@ export function LinkCard({ url, active, isAdmin }: { url: string; active: boolea
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-black/5 bg-black/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.04]">
         <code className="min-w-0 flex-1 break-all text-sm">{url}</code>
         <CopyButton text={url} label="Copiar enlace" />
-        <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#007AFF] hover:bg-[#007AFF]/10">
+        <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#0066CC] dark:text-[#4DA3FF] hover:bg-[#007AFF]/10">
           <ExternalLink size={13} /> Abrir
         </a>
       </div>

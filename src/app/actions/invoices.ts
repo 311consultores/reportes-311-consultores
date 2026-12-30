@@ -187,7 +187,7 @@ export async function addInvoicePayment(id: string, amountText: string, account:
 /** El Administrador anula un abono (con motivo): su ingreso se cancela en las cajas. Si el documento estaba pagado, vuelve a Enviada. */
 export async function voidInvoicePayment(paymentId: string, reason: string): Promise<{ error?: string }> {
   const user = await requireUser(["ADMIN"]);
-  if (reason.trim().length < 3) return { error: "Escribe el motivo" };
+  if (reason.trim().length < 3) return { error: "Escribe el motivo (mínimo 3 caracteres); queda registrado en el historial." };
   const pay = await prisma.invoicePayment.findUnique({ where: { id: paymentId }, include: { invoice: true } });
   if (!pay || pay.voidedAt) return { error: "El abono no existe o ya está anulado" };
   if (pay.invoice.status === "CANCELADA") return { error: "El documento está cancelado" };
@@ -227,7 +227,7 @@ const CLEARED = { paidAt: null, collectedOn: null, account: null, paidById: null
 /** Solo el Administrador puede deshacer un pago, y debe explicar por qué. */
 export async function revertInvoicePaid(id: string, reason: string): Promise<{ error?: string }> {
   const user = await requireUser(["ADMIN"]);
-  if (reason.trim().length < 3) return { error: "Escribe el motivo" };
+  if (reason.trim().length < 3) return { error: "Escribe el motivo (mínimo 3 caracteres); queda registrado en el historial." };
   const inv = await prisma.invoice.findUnique({ where: { id } });
   if (!inv || inv.status !== "PAGADA") return { error: "El documento no está pagado" };
 
@@ -283,7 +283,7 @@ export async function cancelInvoice(id: string): Promise<{ error?: string }> {
 /** Solo el Administrador reactiva un documento cancelado (vuelve a Enviada), con motivo. */
 export async function reactivateInvoice(id: string, reason: string): Promise<{ error?: string }> {
   const user = await requireUser(["ADMIN"]);
-  if (reason.trim().length < 3) return { error: "Escribe el motivo" };
+  if (reason.trim().length < 3) return { error: "Escribe el motivo (mínimo 3 caracteres); queda registrado en el historial." };
   const upd = await prisma.invoice.updateMany({ where: { id, status: "CANCELADA" }, data: { status: "ENVIADA" } });
   if (upd.count === 0) return { error: "El documento no está cancelado" };
   await log(id, user.id, "REACTIVATED", { reason: reason.trim() });

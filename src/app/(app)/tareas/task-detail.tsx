@@ -264,7 +264,7 @@ export function TaskDetail({ task, notes = [], team = [], role, meId, onMove, on
           <p className="text-xs text-zinc-500">Fecha de entrega</p>
           {waiting ? <p>{waitLabel(task.waitDays, task.waitHours)} después de que se apruebe la anterior</p> : <p>{task.dueAt ? formatMx(task.dueAt) : "Sin fecha de entrega"}</p>}
           {!waiting && !!task.dueAt && task.status !== "PARA_REVISAR" && task.status !== "TERMINADA" && task.status !== "BORRADOR" && (
-            <p className={cn("mt-1 flex items-center gap-1.5 font-semibold", rem.overdue ? "text-[#FF3B30]" : "text-[#007AFF]")}>
+            <p className={cn("mt-1 flex items-center gap-1.5 font-semibold", rem.overdue ? "text-[#FF3B30]" : "text-[#0066CC] dark:text-[#4DA3FF]")}>
               <CalendarClock size={15} /> {rem.text}
             </p>
           )}

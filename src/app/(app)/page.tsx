@@ -50,7 +50,7 @@ function Row({ href, title, sub, right }: { href: string; title: ReactNode; sub?
   );
 }
 
-const Chip = ({ children, cls = "bg-[#007AFF]/10 text-[#007AFF]" }: { children: ReactNode; cls?: string }) => (
+const Chip = ({ children, cls = "bg-[#007AFF]/10 text-[#0066CC] dark:text-[#4DA3FF]" }: { children: ReactNode; cls?: string }) => (
   <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${cls}`}>{children}</span>
 );
 const RED = "bg-red-500/10 text-red-600 dark:text-red-400";

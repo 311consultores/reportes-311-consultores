@@ -128,7 +128,7 @@ export async function requestDeletion(targetType: TargetType, targetId: string, 
   if (cleanReason.length < 3) return { error: "Escribe el motivo de la eliminación" };
 
   const label = await describeTarget(targetType, targetId);
-  if (!label) return { error: "El elemento no existe" };
+  if (!label) return { error: "Ese elemento ya no existe o ya fue eliminado. Recarga la pantalla para ver la lista actualizada." };
 
   if (targetType === "CLIENT" || targetType === "PROJECT") {
     if (!isAdmin) return { error: "Solo un administrador puede eliminar clientes o proyectos" };
@@ -143,7 +143,7 @@ export async function requestDeletion(targetType: TargetType, targetId: string, 
     if (tasks > 0) {
       return { error: `No se puede eliminar: tiene ${tasks} tarea(s) en el panel de tareas. Elimina las tareas primero.` };
     }
-    if (!(await performDeletion(targetType, targetId, user.id, cleanReason))) return { error: "El elemento no existe" };
+    if (!(await performDeletion(targetType, targetId, user.id, cleanReason))) return { error: "Ese elemento ya no existe o ya fue eliminado. Recarga la pantalla para ver la lista actualizada." };
     await prisma.deletionRequest.create({
       data: {
         targetType,
@@ -162,7 +162,7 @@ export async function requestDeletion(targetType: TargetType, targetId: string, 
 
   if (targetType === "INVOICE") {
     const invoice = await prisma.invoice.findUnique({ where: { id: targetId }, select: { status: true } });
-    if (!invoice) return { error: "El elemento no existe" };
+    if (!invoice) return { error: "Ese elemento ya no existe o ya fue eliminado. Recarga la pantalla para ver la lista actualizada." };
     if (invoice.status === "PAGADA") return { error: "Un documento pagado no se puede eliminar. El Administrador debe revertir el pago primero." };
     if ((await prisma.ledgerEntry.count({ where: { invoiceId: targetId } })) > 0) {
       return { error: "Este documento ya tuvo un cobro registrado en las cajas, por eso se conserva en el historial y no se puede eliminar." };
@@ -175,7 +175,7 @@ export async function requestDeletion(targetType: TargetType, targetId: string, 
         ? (await prisma.reportTask.findUnique({ where: { id: targetId }, select: { report: { select: { status: true } } } }))
             ?.report.status
         : (await prisma.report.findUnique({ where: { id: targetId }, select: { status: true } }))?.status;
-    if (!reportStatus) return { error: "El elemento no existe" };
+    if (!reportStatus) return { error: "Ese elemento ya no existe o ya fue eliminado. Recarga la pantalla para ver la lista actualizada." };
 
     if (!isAdmin && (reportStatus === "ENVIADO" || reportStatus === "APROBADO")) {
       return { error: "Un reporte aprobado o enviado solo puede eliminarlo un administrador" };
@@ -183,7 +183,7 @@ export async function requestDeletion(targetType: TargetType, targetId: string, 
   }
 
   const dup = await prisma.deletionRequest.findFirst({ where: { targetType, targetId, status: "PENDIENTE" } });
-  if (dup) return { error: "Ya existe una solicitud pendiente" };
+  if (dup) return { error: "Ya hay una solicitud pendiente para esto. Espera a que el Administrador la atienda en el Log." };
 
   // Una tarea programada que todavía no aparece se elimina libremente, sin solicitud
   const scheduledTask = targetType === "WORKTASK" && !!(await prisma.task.findFirst({ where: { id: targetId, publishAt: { gt: new Date() } }, select: { id: true } }));

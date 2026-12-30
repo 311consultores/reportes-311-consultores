@@ -1,5 +1,6 @@
 "use client";
 
+import { useDialogFocus } from "@/lib/use-dialog-focus";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 type ConfirmOptions = { title: string; message?: string; confirmLabel?: string; danger?: boolean };
@@ -28,6 +29,8 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
   const [reason, setReason] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
   const confirmBtn = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(!!active, box);
 
   const confirm = useCallback(
     (opts: ConfirmOptions) => new Promise<boolean>((resolve) => setActive({ kind: "confirm", opts, resolve })),
@@ -73,9 +76,9 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
           role="dialog"
           aria-modal="true"
         >
-          <div className="card glass w-full max-w-md space-y-4 shadow-[0_20px_60px_rgb(0,0,0,0.18)]">
+          <div ref={box} tabIndex={-1} aria-labelledby="dlg-title" className="card glass w-full max-w-md space-y-4 outline-none shadow-[0_20px_60px_rgb(0,0,0,0.18)]">
             <div className="space-y-1">
-              <h2 className="text-lg font-semibold tracking-tight">{active.opts.title}</h2>
+              <h2 id="dlg-title" className="text-lg font-semibold tracking-tight">{active.opts.title}</h2>
               {active.opts.message && <p className="meta">{active.opts.message}</p>}
             </div>
 

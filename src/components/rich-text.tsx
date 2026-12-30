@@ -7,7 +7,7 @@ import { Bold, Italic, List, ListOrdered } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const btn = (active: boolean) =>
-  cn("rounded-lg p-1.5 transition-all duration-200 ease-out hover:bg-black/5 active:scale-[0.95] dark:hover:bg-white/10", active && "bg-[#007AFF]/10 text-[#007AFF]");
+  cn("rounded-lg p-1.5 transition-all duration-200 ease-out hover:bg-black/5 active:scale-[0.95] dark:hover:bg-white/10", active && "bg-[#007AFF]/10 text-[#0066CC] dark:text-[#4DA3FF]");
 
 /**
  * Editor de texto con formato (negritas, cursiva, viñetas y numeración), el mismo que usan las actividades de los reportes.

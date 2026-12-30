@@ -148,7 +148,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       )}
       {linked && (
         <form action={switchAccount} className="px-1 pb-1">
-          <button className="flex w-full items-center gap-2.5 rounded-xl bg-[#007AFF]/10 px-3 py-2.5 text-left text-sm font-medium text-[#007AFF] transition-all duration-200 ease-out hover:bg-[#007AFF]/15 active:scale-[0.98]">
+          <button className="flex w-full items-center gap-2.5 rounded-xl bg-[#007AFF]/10 px-3 py-2.5 text-left text-sm font-medium text-[#0066CC] dark:text-[#4DA3FF] transition-all duration-200 ease-out hover:bg-[#007AFF]/15 active:scale-[0.98]">
             <Repeat size={18} className="shrink-0" />
             <span className="min-w-0 truncate">Cambiar a {linked.name} · {ROLE_LABEL[linked.role]}</span>
           </button>
@@ -167,7 +167,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
 
   return (
-    <AppShell brand={brand} groups={groups} bottomGroups={bottomGroups} footer={footer} mobileTabs={mobileTabs} actions={actions}>
+    <AppShell brand={brand} groups={groups} bottomGroups={bottomGroups} footer={footer} mobileTabs={mobileTabs} actions={actions} role={user.role}>
       {user.role !== "CLIENTE" && <BirthdayBanner meId={user.id} />}
       {isAdmin && <LoanPrompt />}
       {overdue.count > 0 && (

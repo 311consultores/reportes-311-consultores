@@ -75,7 +75,7 @@ export function PhotoField({ name, userId, photoKey, current }: { name: string; 
     canvas.width = canvas.height = OUT;
     canvas.getContext("2d")!.drawImage(img, sx, sy, sw, sw, 0, 0, OUT, OUT);
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.9));
-    if (!blob) return setError("No se pudo procesar la imagen");
+    if (!blob) return setError("No se pudo procesar la imagen. Prueba con otra foto en formato PNG o JPG.");
     const dt = new DataTransfer();
     dt.items.add(new File([blob], "perfil.jpg", { type: "image/jpeg" }));
     if (input.current) input.current.files = dt.files; // el formulario enviará la foto ya recortada

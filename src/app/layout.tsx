@@ -3,6 +3,8 @@ import "./globals.css";
 import { getCurrentUser } from "@/lib/auth";
 import { DialogProvider } from "@/components/dialogs";
 import { Toaster } from "@/components/toaster";
+import { prisma } from "@/lib/prisma";
+import { TEXT_SIZE_KEY } from "@/lib/text-size";
 
 export const metadata: Metadata = {
   title: "Portal de Operaciones",
@@ -19,8 +21,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const user = await getCurrentUser();
   const theme = user?.role === "CLIENTE" ? "light" : (user?.theme ?? undefined);
 
+  const large = user && user.role !== "CLIENTE" ? (await prisma.appSetting.findUnique({ where: { key: TEXT_SIZE_KEY(user.id) } }))?.value === "large" : false;
+
   return (
-    <html lang="es" data-theme={theme}>
+    <html lang="es" data-theme={theme} data-text={large ? "large" : undefined}>
       <body>
         <DialogProvider>{children}</DialogProvider>
         <Toaster />

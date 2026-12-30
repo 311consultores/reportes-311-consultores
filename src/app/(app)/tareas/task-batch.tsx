@@ -112,7 +112,7 @@ export function BatchImport({ clients, team, areas, onClose, onDone }: { clients
   async function readFile(file: File) {
     setError(undefined);
     if (!/\.(xlsx|xls|csv)$/i.test(file.name)) return setError("El archivo debe ser .xlsx, .xls o .csv");
-    if (file.size > BATCH_MAX_BYTES) return setError("El archivo pesa más de 2 MB");
+    if (file.size > BATCH_MAX_BYTES) return setError("El archivo pesa más de 2 MB. Divide la carga en dos archivos o quita columnas que no necesites.");
     setBusy(true);
     try {
       const XLSX = await import("xlsx");
@@ -306,7 +306,7 @@ export function BatchImport({ clients, team, areas, onClose, onDone }: { clients
           onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) void readFile(f); }}
           className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-[#007AFF]/40 bg-[#007AFF]/5 px-4 py-8 text-center"
         >
-          <FileSpreadsheet size={30} className="text-[#007AFF]" />
+          <FileSpreadsheet size={30} className="text-[#0066CC] dark:text-[#4DA3FF]" />
           <p className="text-sm font-semibold">Arrastra aquí tu archivo o</p>
           <button type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}><Upload size={16} /> {busy ? "Leyendo…" : "Elegir archivo"}</button>
           <input ref={input} type="file" hidden accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" onChange={(e) => e.target.files?.[0] && void readFile(e.target.files[0])} />
@@ -321,7 +321,7 @@ export function BatchImport({ clients, team, areas, onClose, onDone }: { clients
     <div className="space-y-4">
       <div className="sticky top-0 z-10 -mx-1 space-y-3 rounded-2xl bg-white/90 p-3 shadow-sm backdrop-blur dark:bg-zinc-900/90">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <span className="text-sm font-semibold"><FileSpreadsheet size={15} className="mr-1 inline text-[#007AFF]" />{fileName}</span>
+          <span className="text-sm font-semibold"><FileSpreadsheet size={15} className="mr-1 inline text-[#0066CC] dark:text-[#4DA3FF]" />{fileName}</span>
           <span className="inline-flex items-center gap-3 text-sm" role="radiogroup" aria-label="Las tareas nacen en">
             <span className="font-medium">Nacen en:</span>
             {(["PENDIENTE", "BORRADOR"] as const).map((s) => (
@@ -386,7 +386,7 @@ export function BatchImport({ clients, team, areas, onClose, onDone }: { clients
               </div>
               <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
                 <details className="min-w-0 flex-1 text-sm">
-                  <summary className="cursor-pointer text-xs font-semibold text-[#007AFF]">Recursos ({r.res.filter((c) => c.trim()).length})</summary>
+                  <summary className="cursor-pointer text-xs font-semibold text-[#0066CC] dark:text-[#4DA3FF]">Recursos ({r.res.filter((c) => c.trim()).length})</summary>
                   <div className="mt-1.5 grid gap-1.5 md:grid-cols-2">
                     {r.res.map((c, i) => <input key={i} className="input !py-1 text-xs" placeholder={`Recurso ${i + 1}: enlace o «Título | enlace»`} aria-label={`Recurso ${i + 1}`} value={c} onChange={(ev) => patch(r.key, { res: r.res.map((x, j) => (j === i ? ev.target.value : x)) })} />)}
                   </div>

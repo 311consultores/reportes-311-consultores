@@ -129,7 +129,7 @@ export function TaskForm({ clients, team, areas, task, prefill, chainFrom, initi
             <label className="label" htmlFor="t-publish">Programar aparición (opcional)</label>
             <input id="t-publish" name="publishAt" type="datetime-local" className="input md:!w-64" value={publishAt} onChange={(e) => setPublishAt(e.target.value)} />
             <p className="mt-1 text-xs text-zinc-500">{publishAt ? "La persona asignada verá la tarea (y recibirá el aviso) hasta esa fecha y hora; el tiempo para entregar cuenta desde entonces. Tú la ves desde ahora con la etiqueta «Programada»." : "Déjalo vacío para que la tarea aparezca de inmediato. Si lo llenas, la tarea queda programada y no satura el panel de la persona."}</p>
-            {publishAt && <button type="button" className="mt-1 text-xs font-medium text-[#007AFF] hover:underline" onClick={() => setPublishAt("")}>Quitar programación (que aparezca ya)</button>}
+            {publishAt && <button type="button" className="mt-1 text-xs font-medium text-[#0066CC] dark:text-[#4DA3FF] hover:underline" onClick={() => setPublishAt("")}>Quitar programación (que aparezca ya)</button>}
           </div>
         )}
       </div>

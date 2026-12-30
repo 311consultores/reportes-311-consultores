@@ -109,7 +109,7 @@ export function ScheduledCalendar({ tasks, now, onOpen, onReschedule }: {
                 onDrop={(e) => { e.preventDefault(); setOver(undefined); const id = e.dataTransfer.getData("text/plain") || dragId; setDragId(undefined); if (id) onReschedule(id, d); }}
                 className={cn("min-h-[7.5rem] space-y-1 rounded-xl bg-black/[0.03] p-1.5 transition-colors dark:bg-white/[0.04]", isToday && "ring-2 ring-[#007AFF]/50", over === d && "bg-[#5856D6]/15 ring-2 ring-[#5856D6]/50")}
               >
-                <p className={cn("text-xs font-semibold", isToday ? "text-[#007AFF]" : "text-zinc-500")}>
+                <p className={cn("text-xs font-semibold", isToday ? "text-[#0066CC] dark:text-[#4DA3FF]" : "text-zinc-500")}>
                   {Number(d.slice(8))}{(d === start || d.endsWith("-01")) && <span className="ml-1 font-normal capitalize">{dayLabel(d, { month: "short" })}</span>}{isToday && <span className="ml-1 font-normal">· hoy</span>}
                 </p>
                 {list.slice(0, 3).map((t) => pill(t, true))}
@@ -126,7 +126,7 @@ export function ScheduledCalendar({ tasks, now, onOpen, onReschedule }: {
       <div className="space-y-3 md:hidden">
         {days.filter((d) => (byDay.get(d) ?? []).length > 0).map((d) => (
           <section key={d} className="space-y-1.5">
-            <h3 className={cn("text-xs font-bold uppercase tracking-wide", d === today ? "text-[#007AFF]" : "text-zinc-500")}>{dayLabel(d, { weekday: "short", day: "numeric", month: "short" })}{d === today ? " · hoy" : ""}</h3>
+            <h3 className={cn("text-xs font-bold uppercase tracking-wide", d === today ? "text-[#0066CC] dark:text-[#4DA3FF]" : "text-zinc-500")}>{dayLabel(d, { weekday: "short", day: "numeric", month: "short" })}{d === today ? " · hoy" : ""}</h3>
             {(byDay.get(d) ?? []).map((t) => (
               <button key={t.id} type="button" onClick={() => onOpen(t.id)} className="card flex w-full items-center gap-3 p-3 text-left">
                 <span className="w-11 shrink-0 font-mono text-xs text-zinc-500">{timeOf(t.publishAt as string)}</span>

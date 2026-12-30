@@ -23,7 +23,7 @@ export function SendToClientModal({ reviewId, open, onClose }: { reviewId: strin
     if (!open) return;
     setInfo(undefined); setError(undefined); setSent(undefined); setCopied(false);
     let alive = true;
-    getSendInfo(reviewId).then((r) => { if (!alive) return; if ("error" in r) setError(r.error); else setInfo(r); }).catch(() => alive && setError("No se pudo cargar la información"));
+    getSendInfo(reviewId).then((r) => { if (!alive) return; if ("error" in r) setError(r.error); else setInfo(r); }).catch(() => alive && setError("No se pudo cargar la información. Cierra esta ventana, revisa tu conexión y vuelve a abrirla."));
     return () => { alive = false; };
   }, [open, reviewId]);
 

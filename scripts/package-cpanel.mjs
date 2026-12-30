@@ -27,6 +27,14 @@ fs.cpSync(path.join(root, ".next", "static"), path.join(out, "app", ".next", "st
 if (fs.existsSync(path.join(root, "public"))) {
   fs.cpSync(path.join(root, "public"), path.join(out, "app", "public"), { recursive: true });
 }
+// Manuales en PDF (se descargan desde el portal con sesión iniciada: /api/manual)
+const manualesDir = path.join(out, "app", "manuales");
+fs.mkdirSync(manualesDir, { recursive: true });
+for (const f of ["Manual-de-uso-311-Consultores.pdf", "Manual-ADMINISTRADOR.pdf", "Manual-PROJECT-311.pdf"]) {
+  const src = path.join(root, "manual", f);
+  if (fs.existsSync(src)) fs.copyFileSync(src, path.join(manualesDir, f));
+  else console.warn("Aviso: falta el manual " + f);
+}
 // El .env local nunca debe viajar en el paquete
 fs.rmSync(path.join(out, "app", ".env"), { force: true });
 // Tampoco los archivos de prueba locales (.uploads): en producción las evidencias viven fuera de la app (UPLOADS_DIR)

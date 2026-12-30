@@ -25,7 +25,7 @@ function InstallBanner() {
   if (off || inst.standalone || !inst.mobile) return null;
   return (
     <div className="glass fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-black/10 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-sm shadow-[0_-8px_30px_rgb(0,0,0,0.12)] dark:border-white/10" role="region" aria-label="Instalar la app">
-      <Smartphone size={20} className="shrink-0 text-[#007AFF]" />
+      <Smartphone size={20} className="shrink-0 text-[#0066CC] dark:text-[#4DA3FF]" />
       <p className="min-w-0 flex-1">
         <span className="font-semibold">📲 Instala la app del Portal 311 en tu celular para entrar más rápido</span>
         {inst.ios ? (

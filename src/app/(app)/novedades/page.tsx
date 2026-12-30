@@ -23,7 +23,7 @@ export default async function NovedadesPage() {
         const fresh = now - new Date(e.date + "T00:00:00").getTime() <= NEW_DAYS * 86400000;
         return (
           <section key={e.id} className="card space-y-2">
-            <p className="flex items-center gap-2 text-xs text-zinc-500">{fmt(e.date)}{fresh && <span className="inline-flex items-center gap-1 font-semibold text-[#007AFF]"><span className="h-2 w-2 rounded-full bg-[#007AFF]" /> nuevo</span>}</p>
+            <p className="flex items-center gap-2 text-xs text-zinc-500">{fmt(e.date)}{fresh && <span className="inline-flex items-center gap-1 font-semibold text-[#0066CC] dark:text-[#4DA3FF]"><span className="h-2 w-2 rounded-full bg-[#007AFF]" /> nuevo</span>}</p>
             <h2 className="text-lg font-semibold tracking-tight">{e.title}</h2>
             <ul className="list-disc space-y-1 pl-5 text-sm">{e.items.map((t) => <li key={t}>{t}</li>)}</ul>
           </section>

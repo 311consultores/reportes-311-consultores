@@ -24,6 +24,8 @@ const config: Config = {
         ],
       },
       colors: {
+        // Evolutivo 38 (contraste): el gris de textos secundarios cambia según el modo para cumplir contraste AA
+        zinc: { 500: "rgb(var(--zinc-500) / <alpha-value>)" },
         // Los tokens llevan canal alfa propio (--border: 0 0% 0% / 0.08)
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

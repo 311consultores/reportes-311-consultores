@@ -30,7 +30,7 @@ export function CopyButton({ text, label = "Copiar", className = "" }: { text: s
       type="button"
       onClick={copy}
       title={`${label}: ${text}`}
-      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#007AFF] transition-all duration-200 ease-out hover:bg-[#007AFF]/10 active:scale-[0.95] ${className}`}
+      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#0066CC] dark:text-[#4DA3FF] transition-all duration-200 ease-out hover:bg-[#007AFF]/10 active:scale-[0.95] ${className}`}
     >
       {done ? <Check size={13} /> : <Copy size={13} />} {done ? "Copiado" : label}
     </button>

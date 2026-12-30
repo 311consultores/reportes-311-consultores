@@ -11,9 +11,9 @@ import { reviewLabel } from "@/lib/review-delete";
 export async function purgeOldReviewArt(reviewId: string, reason: string): Promise<{ error?: string; ok?: boolean; freed?: number }> {
   const user = await requireUser(["ADMIN"]);
   const why = reason.trim();
-  if (why.length < 3) return { error: "Escribe el motivo" };
+  if (why.length < 3) return { error: "Escribe el motivo (mínimo 3 caracteres); queda registrado en el historial." };
   const review = /^[0-9a-f-]{36}$/i.test(reviewId) ? await prisma.review.findUnique({ where: { id: reviewId }, include: { slides: { include: { assets: true } } } }) : null;
-  if (!review) return { error: "La revisión ya no existe" };
+  if (!review) return { error: "Esa revisión ya no existe. Recarga la pantalla para ver la lista actualizada." };
   if (review.status !== "APROBADA") return { error: "Solo se puede en revisiones ya aprobadas" };
   const old = review.slides.flatMap((s) => {
     const keep = new Set(pickCurrent(s.assets, s.artVersion).map((a) => a.id));

@@ -217,7 +217,7 @@ export function ReviewBuilder({ data, team, clients, cm = false }: { data: Revie
             <span className="block text-lg font-semibold tracking-tight">Datos generales</span>
             <span className="block truncate text-sm text-zinc-500">{meta.title} · Copy: {nameOf(meta.copyUserId)} · Arte: {nameOf(meta.artUserId)}{meta.respondBy ? ` · Responder antes del ${meta.respondBy.split("-").reverse().join("/")}` : ""}</span>
           </span>
-          <span className="shrink-0 text-xs font-medium text-[#007AFF]">{metaOpen ? "Ocultar" : "Ver y editar"}</span>
+          <span className="shrink-0 text-xs font-medium text-[#0066CC] dark:text-[#4DA3FF]">{metaOpen ? "Ocultar" : "Ver y editar"}</span>
         </button>
         <div className={cn("grid gap-4 sm:grid-cols-2", !metaOpen && "hidden")}>
           <div>
@@ -288,7 +288,7 @@ export function ReviewBuilder({ data, team, clients, cm = false }: { data: Revie
             {checks.map((c, i) => (
               <li key={i} className="flex items-start gap-2">
                 <span className={cn("mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-white", c.ok ? "bg-[#34C759]" : "bg-[#FF9500]")}>{c.ok ? <Check size={11} /> : <span className="text-[10px] font-bold">!</span>}</span>
-                <span className={c.ok ? "text-zinc-500" : undefined}>{c.text}{!c.ok && c.fix && <> · <button type="button" className="font-medium text-[#007AFF]" onClick={() => goTo(c.fix!)}>Ir a la primera</button></>}{!c.ok && !c.fix && i > 3 && <> · <button type="button" className="font-medium text-[#007AFF]" onClick={() => setMetaOpen(true)}>Completar</button></>}</span>
+                <span className={c.ok ? "text-zinc-500" : undefined}>{c.text}{!c.ok && c.fix && <> · <button type="button" className="font-medium text-[#0066CC] dark:text-[#4DA3FF]" onClick={() => goTo(c.fix!)}>Ir a la primera</button></>}{!c.ok && !c.fix && i > 3 && <> · <button type="button" className="font-medium text-[#0066CC] dark:text-[#4DA3FF]" onClick={() => setMetaOpen(true)}>Completar</button></>}</span>
               </li>
             ))}
           </ul>

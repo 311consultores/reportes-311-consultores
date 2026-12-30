@@ -6,12 +6,15 @@ import { BirthdayField } from "../usuarios/birthday-field";
 import { getLinkedAccount } from "@/lib/account-link";
 import { ProfileForm } from "./profile-form";
 import { LinkAccount } from "./link-account";
+import { TextSizeField } from "./text-size-field";
+import { TEXT_SIZE_KEY } from "@/lib/text-size";
 
 export default async function ProfilePage() {
   const me = await requireUser(STAFF_ROLES);
   const isTeam = me.role === "TEAM_311";
   const linked = me.role === "ADMIN" ? await getLinkedAccount(me.id, me.role) : null;
   const bdayMsgs = me.role === "CLIENTE" ? [] : await prisma.birthdayMessage.findMany({ where: { toUserId: me.id }, orderBy: { createdAt: "desc" }, select: { id: true, body: true, year: true, fromUser: { select: { name: true } } } });
+  const textSize = (await prisma.appSetting.findUnique({ where: { key: TEXT_SIZE_KEY(me.id) } }))?.value === "large" ? "large" : "normal";
   const [row, projects] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: me.id }, select: { email: true, birthday: true, photoUrl: true, phone: true } }),
     prisma.project.findMany({
@@ -41,6 +44,11 @@ export default async function ProfilePage() {
             <p className="mt-1 text-xs text-zinc-500">Se usa para que te manden tareas por WhatsApp. Solo lo ve el equipo interno.</p>
           </div>
         </ProfileForm>
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="text-lg font-semibold tracking-tight">Apariencia</h2>
+        <TextSizeField initial={textSize} />
       </section>
 
       {me.role === "ADMIN" && (

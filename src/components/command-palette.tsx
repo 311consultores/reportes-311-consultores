@@ -16,7 +16,7 @@ export function SearchButton({ compact = false, className }: { compact?: boolean
   const isMac = useSyncExternalStore(() => () => {}, () => /Mac|iPhone|iPad/.test(navigator.platform), () => false);
   const hint = isMac ? "⌘K" : "Ctrl K";
   return (
-    <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))} aria-label="Buscar"
+    <button type="button" data-tour="search" onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))} aria-label="Buscar"
       className={cn(compact ? "rounded-xl p-2 transition-all duration-200 ease-out hover:bg-black/5 active:scale-[0.95] dark:hover:bg-white/10" : "glass flex w-full max-w-xs items-center gap-2 rounded-xl px-3 py-2 text-sm text-zinc-500 transition-all duration-200 ease-out hover:bg-black/5 dark:hover:bg-white/10", className)}>
       <Search size={compact ? 20 : 16} />
       {!compact && <><span className="flex-1 text-left">Buscar…</span><kbd className="rounded border border-black/10 px-1.5 text-xs dark:border-white/20">{hint}</kbd></>}
@@ -102,7 +102,7 @@ export function CommandPalette({ shortcuts, canSearch = true }: { shortcuts: Sho
               <div key={it.key}>
                 {header && <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">{header}</p>}
                 <button type="button" onClick={() => go(it.href)} onMouseMove={() => setActive(i)}
-                  className={cn("flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm", i === active ? "bg-[#007AFF]/10 text-[#007AFF]" : "")}>
+                  className={cn("flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm", i === active ? "bg-[#007AFF]/10 text-[#0066CC] dark:text-[#4DA3FF]" : "")}>
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{it.label}</span>
                     {it.sub && <span className="meta block truncate">{it.sub}</span>}

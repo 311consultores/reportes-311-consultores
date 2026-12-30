@@ -101,7 +101,7 @@ export function SearchSelect({
               onMouseEnter={() => setActive(i)}
               className={cn(
                 "cursor-pointer px-3.5 py-2 text-sm",
-                i === active && "bg-[#007AFF]/10 text-[#007AFF]",
+                i === active && "bg-[#007AFF]/10 text-[#0066CC] dark:text-[#4DA3FF]",
                 o.value === value && "font-medium",
               )}
             >

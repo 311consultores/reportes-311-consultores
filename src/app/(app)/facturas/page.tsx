@@ -26,7 +26,7 @@ function SortTh({ id, label, f, className }: { id: Exclude<InvoiceFilters["orden
   return (
     <th className={`th ${className ?? ""}`} aria-sort={active ? (f.dir === "asc" ? "ascending" : "descending") : "none"}>
       <Link href={`/facturas?${qs}`} className="inline-flex items-center gap-1 hover:text-foreground" title={`Ordenar por ${label.toLowerCase()}`}>
-        {label} <Icon size={12} className={active ? "text-[#007AFF]" : "opacity-40"} />
+        {label} <Icon size={12} className={active ? "text-[#0066CC] dark:text-[#4DA3FF]" : "opacity-40"} />
       </Link>
     </th>
   );
@@ -191,7 +191,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                   <td className="td text-sm">
                     <span className="font-medium">{KIND_LABEL[r.kind]}</span>
                     {r.number && <span className="block text-xs text-zinc-500">{r.number}</span>}
-                    {r.isSoftware && !isClient && <span className="block text-xs text-[#007AFF]">Software</span>}
+                    {r.isSoftware && !isClient && <span className="block text-xs text-[#0066CC] dark:text-[#4DA3FF]">Software</span>}
                   </td>
                   {!isClient && <td className="td text-sm">{r.client.companyName}</td>}
                   <td className="td max-w-xs text-sm">{r.description}</td>

@@ -58,7 +58,7 @@ export function Evidence({
     const res = await fetch(`${endpoint}?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     setBusy(false);
     if (res.ok) setItems((prev) => prev.filter((e) => e.id !== id));
-    else setError("No se pudo quitar la evidencia");
+    else setError("No se pudo quitar la evidencia. Revisa tu conexión y vuelve a intentarlo.");
   }
 
   const full = items.length >= MAX_EVIDENCES;
