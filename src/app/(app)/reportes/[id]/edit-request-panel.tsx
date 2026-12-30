@@ -6,6 +6,7 @@ import { PencilLine } from "lucide-react";
 import type { ReportStatus, Role } from "@prisma/client";
 import { requestEdit, resolveEditRequest } from "@/app/actions/reports";
 import { useDialogs } from "@/components/dialogs";
+import { Notice } from "@/components/toaster";
 
 /**
  * Solicitudes de edición de un reporte Terminado.
@@ -53,7 +54,7 @@ export function EditRequestPanel({
       <div className="card flex flex-wrap items-center gap-3">
         <p className="meta flex-1">Este reporte ya está terminado y no se puede editar. Si necesitas cambiar algo, solicita permiso.</p>
         <button type="button" className="btn-outline" disabled={busy} onClick={ask}><PencilLine size={16} /> Solicitar edición</button>
-        {error && <p className="w-full text-sm text-destructive">{error}</p>}
+        <Notice error={error} />
       </div>
     );
   }
@@ -68,7 +69,7 @@ export function EditRequestPanel({
         <button type="button" className="btn" disabled={busy} onClick={() => run(() => resolveEditRequest(pending.id, true))}>Aprobar (regresa a En proceso)</button>
         <button type="button" className="btn-outline" disabled={busy} onClick={() => run(() => resolveEditRequest(pending.id, false))}>Rechazar</button>
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <Notice error={error} />
     </div>
   );
 }

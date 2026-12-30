@@ -19,6 +19,7 @@ import { ReviewThumb } from "@/components/review-thumb";
 import { ART_KIND_LABEL, artKind, CHANNELS, channelsOf, MAX_ASSETS, AD_CTAS, AD_FORMATS, EMPTY_AD, MAX_COPY, SLIDE_KINDS, slideName, type AdFields } from "@/lib/reviews";
 import { cn } from "@/lib/utils";
 import type { AssetData, ReviewData, SlideData } from "./types";
+import { Notice } from "@/components/toaster";
 
 const MIME_BY_EXT: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime" };
 /** Tipo sugerido según el arte (el Content Manager puede cambiarlo). */
@@ -207,7 +208,7 @@ export function ReviewBuilder({ data, team, clients, cm = false }: { data: Revie
           <button type="button" className="btn" onClick={publish} disabled={publishing || dirtyHint}><Send size={16} /> {publishing ? "Publicando…" : "Publicar al cliente"}</button>
         </div>
       </div>
-      {msg && <p className={cn("text-sm", msg.ok ? "text-[#248A3D]" : "text-destructive")}>{msg.text}</p>}
+      <Notice msg={msg} />
 
       <section className="card space-y-4">
         <button type="button" aria-expanded={metaOpen} onClick={() => setMetaOpen((v) => !v)} className="flex w-full items-center gap-3 text-left">
@@ -630,7 +631,7 @@ function SlideCard({ reviewId, client, slide, number, open, onToggle, onDeleted,
           </div>
         )}
         {!cm && assets.length > 0 && <button type="button" className="btn-outline px-3.5 py-2 text-sm" onClick={() => setSim(true)}>Simular vista en redes</button>}
-        {err && <p className="text-sm text-destructive">{err}</p>}
+        <Notice error={err} />
         {!cm && <PostSimulator open={sim} onClose={() => setSim(false)} clientId={client.id} clientName={client.name} hasLogo={client.hasLogo} copy={copy} assets={assets} altAssets={alt} channel={channels.join(",")} kind={effKind} ad={ad} />}
       </div>
       {cm && open && (

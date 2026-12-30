@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { linkAccount, unlinkAccount } from "@/app/actions/account-link";
 import { ActionForm } from "@/components/action-form";
+import { Notice } from "@/components/toaster";
 
 /** Cuenta vinculada del Administrador: con un botón del menú cambia de una cuenta a la otra sin volver a iniciar sesión. */
 export function LinkAccount({ linked }: { linked: { name: string; roleLabel: string } | null }) {
@@ -16,7 +17,7 @@ export function LinkAccount({ linked }: { linked: { name: string; roleLabel: str
       <div className="space-y-3">
         <p className="text-sm">Cuenta vinculada: <strong>{linked.name}</strong> · {linked.roleLabel}</p>
         <p className="meta text-xs">Usa el botón «Cambiar a…» del menú lateral para pasar de una cuenta a la otra sin escribir contraseñas.</p>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        <Notice error={error} />
         <button
           type="button"
           className="btn-outline"

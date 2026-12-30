@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { EmptyRow } from "@/components/empty-state";
+import { PILL } from "@/lib/tone";
 import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 import type { Prisma, ReviewStatus } from "@prisma/client";
@@ -24,7 +26,7 @@ const include = {
   slides: { orderBy: { position: "asc" as const }, select: { id: true, status: true, assets: { orderBy: { position: "asc" as const }, take: 1, select: { id: true, type: true } } } },
 } satisfies Prisma.ReviewInclude;
 
-const Chip = ({ text, style }: { text: string; style: string }) => <span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", style)}>{text}</span>;
+const Chip = ({ text, style }: { text: string; style: string }) => <span className={cn(PILL, style)}>{text}</span>;
 
 export default async function ReviewsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
@@ -81,7 +83,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
                 </tr>
               );
             })}
-            {reviews.length === 0 && <tr><td colSpan={8} className="td py-10 text-center text-zinc-500">Todavía no hay revisiones en esta vista.</td></tr>}
+            {reviews.length === 0 && <EmptyRow colSpan={8} title="Todavía no hay revisiones en esta vista" hint="Cambia de vista o crea una nueva revisión." action={REVIEW_CREATORS.includes(user.role) ? { href: "/revisiones/nueva", label: "Nueva revisión" } : undefined} />}
           </tbody>
         </table>
       </div>

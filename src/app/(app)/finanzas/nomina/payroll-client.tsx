@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { pill } from "@/lib/tone";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Plus, X } from "lucide-react";
 import { payPayrollWeek, payPendingPayroll, resetPayrollWeek, savePayConfig, updatePayrollWeek, voidPayrollWeek } from "@/app/actions/payroll";
@@ -10,6 +11,7 @@ import { PaySplitModal, type BalanceMap } from "@/components/pay-split-modal";
 import { fmtDate, formatCents, parseMoney } from "@/lib/finance";
 import { payableTotal, pendingRows, pendingTotal, rowTotal, type BreakdownRow } from "@/lib/payroll-shared";
 import { cn } from "@/lib/utils";
+import { Notice } from "@/components/toaster";
 
 export type PayWeekRow = {
   id: string; year: number; week: number; payDate: string; status: "PROGRAMADA" | "PAGADA"; baseCents: number; breakdown: BreakdownRow[];
@@ -73,7 +75,7 @@ export function PayrollClient({ rows, config, today, balances }: { rows: PayWeek
           <button type="button" className="btn-outline px-3 py-1.5 text-xs" onClick={() => setShowConfig((v) => !v)}>{showConfig ? "Ocultar sueldos" : "Sueldos semanales"}</button>
         </div>
         <p className="meta">Se paga a más tardar el sábado, de la caja Nómina (efectivo y/o banco). Cada semana queda PROGRAMADA hasta que la marques como PAGADA.</p>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        <Notice error={error} />
         {rows.length === 0 && <p className="card meta">Aún no hay semanas.</p>}
         <ul className="space-y-3">
           {rows.map((w) => {
@@ -88,7 +90,7 @@ export function PayrollClient({ rows, config, today, balances }: { rows: PayWeek
                   </div>
                   <div className="text-right">
                     <p className="text-lg font-semibold">{formatCents(w.paidCents ?? w.baseCents + w.adjustmentCents)}</p>
-                    <span className={cn("inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold", w.status === "PAGADA" ? "bg-[#34C759]/15 text-[#1E7B3A] dark:text-[#6EE7A0]" : late ? "bg-[#FF3B30]/10 text-[#D70015] dark:text-[#FF453A]" : "bg-[#FF9500]/15 text-[#B25E00] dark:text-[#FFB340]")}>
+                    <span className={pill(w.status === "PAGADA" ? "ok" : late ? "danger" : "warn")}>
                       {w.status === "PAGADA" ? "PAGADA" : late ? "PROGRAMADA · atrasada" : thisWeek ? "PROGRAMADA · esta semana" : "PROGRAMADA"}
                     </span>
                   </div>
@@ -162,7 +164,7 @@ export function PayrollClient({ rows, config, today, balances }: { rows: PayWeek
             ))}
           </ul>
           <p className="text-sm">Total semanal: <strong>{formatCents(weeklyTotal)}</strong></p>
-          {msg && <p className={cn("text-sm", msg.ok ? "text-[#248A3D]" : "text-destructive")}>{msg.text}</p>}
+          <Notice msg={msg} />
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn" disabled={saving} onClick={save}>{saving ? "Guardando…" : "Guardar sueldos"}</button>
             <button type="button" className="btn-outline" onClick={suggest}>Cargar los montos acordados (Michelle, Hafid, Leslie, Johnny, Jesús y Omar)</button>
@@ -270,7 +272,7 @@ function EditWeekModal({ week, onClose }: { week: PayWeekRow; onClose: () => voi
         </ul>
         {week.adjustmentCents !== 0 && <p className="rounded-xl bg-[#FF9500]/10 px-3 py-2 text-xs text-[#8A4B00] dark:text-[#FFB340]">Esta semana tenía un ajuste anterior de {formatCents(week.adjustmentCents)} ({week.adjustmentNote}). Al guardar se descarta: usa «Añadir bono» si debe pagarse.</p>}
         <p className="text-sm">A pagar esta semana: <strong>{formatCents(toPay)}</strong>{pending > 0 && <> · Pendiente (no cobran): <strong className="text-[#B25E00] dark:text-[#FFB340]">{formatCents(pending)}</strong></>}</p>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        <Notice error={error} />
         <div className="flex flex-wrap justify-between gap-2">
           <button type="button" className="btn-outline" disabled={busy} onClick={reset}>Restablecer a los sueldos vigentes</button>
           <span className="flex gap-2">

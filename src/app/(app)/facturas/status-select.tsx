@@ -10,6 +10,8 @@ import { STATUS_LABEL, type DisplayStatus } from "@/lib/finance";
 import { cn } from "@/lib/utils";
 import { PayDialog } from "./pay-dialog";
 import { PILL_STYLE } from "./status-pill";
+import { PILL } from "@/lib/tone";
+import { Notice } from "@/components/toaster";
 
 type Target = "ENVIADA" | "PAGADA" | "CANCELADA";
 
@@ -32,7 +34,7 @@ export function StatusSelect({
   const targets = targetsFor(status, isAdmin);
 
   if (targets.length === 0) {
-    return <span className={cn("rounded-full px-3 py-1 text-xs font-medium", PILL_STYLE[status])}>{STATUS_LABEL[status]}</span>;
+    return <span className={cn(PILL, PILL_STYLE[status])}>{STATUS_LABEL[status]}</span>;
   }
 
   function run(fn: () => Promise<{ error?: string }>) {
@@ -86,7 +88,7 @@ export function StatusSelect({
           {targets.map((t) => <option key={t} value={t} className="text-foreground">{status === "PAGADA" && t === "ENVIADA" ? "Enviada (revertir pago)" : status === "CANCELADA" && t === "ENVIADA" ? "Enviada (reactivar)" : t === "PAGADA" ? "Pagada / abono" : STATUS_LABEL[t]}</option>)}
         </select>
       </span>
-      {error && <span className="max-w-[18rem] text-xs text-destructive">{error}</span>}
+      <Notice error={error} />
       <PayDialog id={id} kind={kind} today={today} label={label} balance={balance} open={payOpen} onClose={() => setPayOpen(false)} />
     </span>
   );

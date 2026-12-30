@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pill } from "@/lib/tone";
 import { BreadcrumbLabel } from "@/components/breadcrumbs";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Download, ExternalLink, FileText, Pencil } from "lucide-react";
@@ -43,7 +44,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
             <p className="meta">{doc.client.companyName} · creó {doc.createdBy.name} · {fmtDateTime(doc.createdAt)}</p>
             <p className="mt-1 break-all text-xs text-zinc-500"><FileText size={12} className="mr-1 inline" />{doc.fileName}</p>
           </div>
-          <span className={cn("rounded-full px-3 py-1 text-xs font-medium", draft ? "bg-[#FF9500]/15 text-[#B25E00] dark:text-[#FFB340]" : "bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]")}>
+          <span className={pill(draft ? "neutral" : "ok")}>
             {draft ? "Borrador" : `Enviado ${doc.sentAt ? fmtDateTime(doc.sentAt) : ""}`}
           </span>
         </div>

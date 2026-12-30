@@ -22,6 +22,7 @@ import { TaskChat } from "./task-chat";
 import { SendToClientModal } from "../revisiones/send-to-client-modal";
 import { waitLabel } from "@/lib/task-wait";
 import type { TaskCard } from "./task-types";
+import { Notice } from "@/components/toaster";
 
 const eventNote = (kind: string, note: string | null) =>
   kind === "MOVED" && note ? note.replace(/[A-Z_]+/g, (k) => (STATUS_INFO[k as TaskStatus]?.label.toLowerCase() ?? k)).replace(" → ", " → ") : note;
@@ -162,7 +163,7 @@ export function TaskDetail({ task, notes = [], team = [], role, meId, onMove, on
               </div>
             </div>
           )}
-          {assignError && <p className="mt-1 text-xs text-destructive">{assignError}</p>}
+          <Notice error={assignError} />
         </div>
 
         {task.nextTasks.length > 0 && (

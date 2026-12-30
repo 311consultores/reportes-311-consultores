@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SubmitButton } from "@/components/submit-button";
 import { Pencil } from "lucide-react";
 import { createArea, toggleAreaActive, updateArea } from "@/app/actions/areas";
 import { ActionForm } from "@/components/action-form";
@@ -47,7 +48,7 @@ export function AreasPanel({ areas }: { areas: AreaRow[] }) {
             <span className="meta">{a.people} persona(s) · {a.tasks} tarea(s)</span>
             <span className="ml-auto flex items-center gap-2">
               <EditArea area={a} />
-              <form action={toggleAreaActive.bind(null, a.id)}><button className="btn-outline">{a.active ? "Desactivar" : "Activar"}</button></form>
+              <form action={toggleAreaActive.bind(null, a.id)}><SubmitButton className="btn-outline">{a.active ? "Desactivar" : "Activar"}</SubmitButton></form>
             </span>
           </li>
         ))}

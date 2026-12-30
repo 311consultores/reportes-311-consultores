@@ -17,6 +17,7 @@ import { AD_FORMATS, artKind, assetUrl, channelsOf, formatLabel, fmtSec, MAX_COM
 import { estimateMinutes } from "@/lib/review-words";
 import { cn } from "@/lib/utils";
 import type { CommentData, ReviewData, SlideData } from "./types";
+import { Notice } from "@/components/toaster";
 
 type Screen = "review" | "summary" | "sent" | "approved";
 type Draft = { key: string; id?: string; target: "COPY" | "ART"; body: string; imageNo: number | null; videoSec: string; artFormat: string | null };
@@ -287,7 +288,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
         {approved && undo && undoLeft > 0 && (
           <p className="rounded-2xl bg-[#FF9500]/10 px-4 py-3 text-sm">¿Fue un error? <button type="button" onClick={doUndo} disabled={busy} className="font-semibold text-[#0058C7] underline dark:text-[#64A8FF]">Deshacer</button> <span className="text-zinc-500">({undoLeft} s)</span></p>
         )}
-        {notice && <p className={cn("text-sm", notice.ok ? "text-[#248A3D]" : "text-destructive")}>{notice.text}</p>}
+        <Notice msg={notice} />
         <div className="flex flex-wrap justify-center gap-2">
           {approved && <a href={`/api/revisiones/${data.id}/pdf`} className="btn"><FileDown size={16} /> Descargar PDF resumen</a>}
           <button type="button" className="btn-outline" onClick={() => setScreen("review")}>Ver mis publicaciones</button>
@@ -311,7 +312,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
           <span className="rounded-full bg-[#FF9500]/15 px-3 py-1 text-[#B25E00] dark:text-[#FFB340]">✏️ {slides.filter((s) => s.status !== "APROBADO" && draftsOf(s.id).length > 0).length} con cambios</span>
           <span className="rounded-full bg-black/5 px-3 py-1 text-zinc-600 dark:bg-white/10 dark:text-zinc-300">⏳ {missing.length} sin revisar</span>
         </div>
-        {notice && <p className={cn("card text-sm", notice.ok ? "text-[#248A3D] dark:text-[#30D158]" : "text-destructive")}>{notice.text}</p>}
+        <Notice msg={notice} />
         <ul className="space-y-2">
           {slides.map((s, i) => {
             const d = draftsOf(s.id);
@@ -391,7 +392,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
 
       {status === "EN_AJUSTES" && <p className="card text-sm">Estamos haciendo tus cambios. Te avisaremos por correo cuando estén listos para que los veas. Mientras tanto puedes ver tus publicaciones.</p>}
       {status === "APROBADA" && <p className="card text-sm">Revisión aprobada{data.approvedByName ? ` por ${data.approvedByName}` : ""}. ¡Gracias!</p>}
-      {notice && <p className={cn("card text-sm", notice.ok ? "text-[#248A3D] dark:text-[#30D158]" : "text-destructive")} role="status">{notice.text}</p>}
+      <Notice msg={notice} />
 
       {doneHere.length > 0 && <AskedDone items={doneHere} canCompare={canCompare} comparing={showCompare} onCompare={() => setShowCompare((v) => !v)} />}
 
@@ -490,7 +491,7 @@ export function ReviewViewerV2({ data, meId, whatsapp = null, reviewerName = nul
           <div><label className="label" htmlFor="rv-name">Tu nombre</label><input id="rv-name" className="input" maxLength={80} autoFocus value={nameDraft.name} onChange={(e) => setNameDraft((d) => ({ ...d, name: e.target.value }))} /></div>
           <div><label className="label" htmlFor="rv-mail">Tu correo (opcional)</label><input id="rv-mail" type="email" className="input" maxLength={191} value={nameDraft.email} onChange={(e) => setNameDraft((d) => ({ ...d, email: e.target.value }))} /></div>
         </div>
-        {nameErr && <p className="text-sm text-destructive">{nameErr}</p>}
+        <Notice error={nameErr} />
         <div className="flex justify-end"><button type="button" className="btn" disabled={busy} onClick={saveName}>Continuar</button></div>
       </Modal>
 

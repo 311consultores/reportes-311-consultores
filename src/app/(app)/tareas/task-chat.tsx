@@ -9,6 +9,7 @@ import { RichTextEditor } from "@/components/rich-text";
 import { EMOJI_GROUPS } from "@/lib/emojis";
 import { formatMx } from "@/lib/tasks-shared";
 import { cn } from "@/lib/utils";
+import { Notice } from "@/components/toaster";
 
 type Pending = { id: string; key: string; type: string; name: string; size: number };
 type Gif = { id: string; title: string; preview: string; url: string };
@@ -198,7 +199,7 @@ export function TaskChat({ taskId, meId }: { taskId: string; meId: string }) {
           </div>
         )}
         {panel === "gif" && <GifPanel onPick={(g) => { setGif(g); setPanel(null); }} />}
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        <Notice error={error} />
       </div>
     </div>
   );

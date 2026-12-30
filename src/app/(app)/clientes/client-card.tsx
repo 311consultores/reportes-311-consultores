@@ -16,6 +16,7 @@ import { EmailPills } from "@/components/email-pills";
 import { ClientProfileBody } from "./client-profile";
 import { DeleteEntity } from "./delete-entity";
 import { MergeClientModal } from "./merge-client";
+import { Notice } from "@/components/toaster";
 
 export type CardClient = {
   id: string;
@@ -100,7 +101,7 @@ export function ClientCard({ client: c, isAdmin, readOnly = false, others, canRe
           <span className="ml-auto"><IconAction label="Eliminar cliente" danger onClick={remove}><Trash2 size={17} /></IconAction></span>
         )}
       </footer>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <Notice error={error} />
 
       <Modal open={modal === "detalle"} onClose={close} wide title={c.companyName} subtitle={`Prefijo de folio ${c.folioPrefix} · alta ${c.createdAt}`}>
         <div className="space-y-5">

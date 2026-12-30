@@ -6,6 +6,7 @@ import { Modal } from "@/components/modal";
 import { BOXES, CASH_LABEL } from "@/lib/ledger-shared";
 import { formatCents, parseMoney } from "@/lib/finance";
 import { cn } from "@/lib/utils";
+import { Notice } from "@/components/toaster";
 
 /** Saldos de las cajas para mostrarlos en el modal: clave «CAJA:EFECTIVO» o «CAJA:BANCO», en centavos. */
 export type BalanceMap = Record<string, number>;
@@ -92,7 +93,7 @@ export function PaySplitModal({ open, onClose, title, subtitle, totalCents, fixe
             <p className={cn("text-xs sm:col-span-2", rest === 0 ? "text-[#248A3D]" : "text-zinc-500")}>{rest === 0 ? "✔ La suma coincide" : `Faltan por repartir ${formatCents(rest)}`}</p>
           </div>
         )}
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        <Notice error={error} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-outline" onClick={onClose}>Cancelar</button>
           <button type="button" className="btn" disabled={busy} onClick={submit}>{busy ? "Registrando…" : confirmLabel}</button>

@@ -10,6 +10,7 @@ import { ComboSelect } from "@/components/combo-select";
 import { defaultDue, toMxInput } from "@/lib/tasks-shared";
 import { isPublishedIso } from "@/lib/task-schedule";
 import type { AreaOption, ChainFrom, TaskCard, TaskPrefill } from "./task-types";
+import { Notice } from "@/components/toaster";
 
 export type ClientOption = { id: string; name: string; projects: { id: string; name: string }[] };
 
@@ -171,7 +172,7 @@ export function TaskForm({ clients, team, areas, task, prefill, chainFrom, initi
         </button>
       </div>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <Notice error={error} />
       <div className="flex justify-end gap-2">
         <button type="button" className="btn-outline" onClick={onCancel}>Cancelar</button>
         {!task && !draft && <button type="submit" data-chain="1" className="btn-outline" disabled={busy}><Link2 size={15} /> {chainFrom ? "Crear y encadenar otra" : "Asignar y encadenar otra tarea"}</button>}

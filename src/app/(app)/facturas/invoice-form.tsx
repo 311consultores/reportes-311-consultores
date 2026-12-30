@@ -10,6 +10,7 @@ import type { FileSlot } from "@/lib/invoice-files";
 import { FilesPicker, uploadInvoiceFile } from "./invoice-files";
 import { formatCents, parseMoney, vatOf } from "@/lib/finance";
 import { cn } from "@/lib/utils";
+import { Notice } from "@/components/toaster";
 
 type ClientOpt = { id: string; companyName: string; rfc: string | null };
 
@@ -125,7 +126,7 @@ export function InvoiceForm({ clients }: { clients: ClientOpt[] }) {
       </label>
 
       <FilesPicker key={`${kind}-${pickerKey}`} kind={kind} files={files} onChange={setFiles} />
-      {uploadErr && <p className="text-sm text-destructive">{uploadErr}</p>}
+      <Notice error={uploadErr} />
     </ActionForm>
   );
 }

@@ -1,4 +1,6 @@
 import { DateTimeCell } from "@/components/date-time-cell";
+import { EmptyRow } from "@/components/empty-state";
+import { pill } from "@/lib/tone";
 import Link from "next/link";
 import { FilePlus2, Settings } from "lucide-react";
 import type { DocKind, Prisma } from "@prisma/client";
@@ -48,9 +50,9 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
       <section className="card space-y-3">
         <h2 className="text-lg font-semibold tracking-tight">Nuevo documento</h2>
         <div className="flex flex-wrap gap-3">
-          <Link href="/documentos/nuevo/recibo" className="btn"><FilePlus2 size={16} /> Recibo de pago</Link>
-          <Link href="/documentos/nuevo/acuerdo" className="btn"><FilePlus2 size={16} /> Acuerdo de confidencialidad</Link>
-          <Link href="/documentos/nuevo/contrato" className="btn"><FilePlus2 size={16} /> Contrato de prestación de servicios</Link>
+          <Link href="/documentos/nuevo/recibo" className="btn-outline"><FilePlus2 size={16} /> Recibo de pago</Link>
+          <Link href="/documentos/nuevo/acuerdo" className="btn-outline"><FilePlus2 size={16} /> Acuerdo de confidencialidad</Link>
+          <Link href="/documentos/nuevo/contrato" className="btn-outline"><FilePlus2 size={16} /> Contrato de prestación de servicios</Link>
         </div>
       </section>
 
@@ -69,7 +71,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
             {clients.map((c) => <option key={c.id} value={c.id}>{c.companyName}</option>)}
           </select>
         </div>
-        <button className="btn" type="submit">Filtrar</button>
+        <button className="btn-outline" type="submit">Filtrar</button>
         {(tipo || cliente) && <Link href="/documentos" className="btn-outline">Quitar filtros</Link>}
       </form>
 
@@ -89,14 +91,14 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                 <td className="td">{d.createdBy.name}</td>
                 <td className="td"><DateTimeCell date={d.sentAt ?? d.createdAt} /></td>
                 <td className="td">
-                  <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", d.status === "ENVIADO" ? "bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]" : "bg-[#FF9500]/15 text-[#B25E00] dark:text-[#FFB340]")}>
+                  <span className={pill(d.status === "ENVIADO" ? "ok" : "neutral")}>
                     {d.status === "ENVIADO" ? "Enviado" : "Borrador"}
                   </span>
                 </td>
                 <td className="td text-right"><Link href={`/documentos/${d.id}`} className="link text-xs">Abrir</Link></td>
               </tr>
             ))}
-            {docs.length === 0 && <tr><td colSpan={6} className="td py-8 text-center text-zinc-500">Todavía no hay documentos{tipo || cliente ? " con esos filtros" : ""}. Crea el primero con los botones de arriba.</td></tr>}
+            {docs.length === 0 && <EmptyRow colSpan={6} title="Todavía no hay documentos" hint="Crea un recibo de pago, un acuerdo o un contrato con los botones de arriba." />}
           </tbody>
         </table>
       </div>

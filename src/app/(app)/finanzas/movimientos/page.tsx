@@ -42,7 +42,7 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
           <label className="label" htmlFor="mes">Mes</label>
           <input id="mes" name="mes" type="month" defaultValue={mes} className="input" />
         </div>
-        <button className="btn" type="submit">Ver mes</button>
+        <button className="btn-outline" type="submit">Ver mes</button>
         <Link href="/finanzas/movimientos?mes=todos" className="btn-outline">Todos</Link>
       </form>
 

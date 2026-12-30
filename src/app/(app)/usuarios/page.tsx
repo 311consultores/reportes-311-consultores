@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { SubmitButton } from "@/components/submit-button";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/roles";
@@ -63,7 +64,7 @@ export default async function UsersPage() {
               )}
               {manage && u.id !== me.id && (
                 <form action={toggleUserActive.bind(null, u.id)}>
-                  <button className="btn-outline">{u.active ? "Desactivar" : "Activar"}</button>
+                  <SubmitButton className="btn-outline">{u.active ? "Desactivar" : "Activar"}</SubmitButton>
                 </form>
               )}
               {isAdmin && u.id !== me.id && <DeleteUserButton userId={u.id} name={u.name} active={u.active} />}

@@ -8,6 +8,7 @@ import { Modal } from "@/components/modal";
 import { fullName } from "@/lib/client-data";
 import { splitEmails, uniqueEmails } from "@/lib/emails";
 import type { CardClient } from "./client-card";
+import { Notice } from "@/components/toaster";
 
 type Side = "keep" | "other";
 type Row = { key: string; label: string; a: string; b: string; union?: boolean };
@@ -132,7 +133,7 @@ export function MergeClientModal({ open, onClose, client, others }: { open: bool
           </>
         )}
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        <Notice error={error} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-outline" onClick={onClose}>Cancelar</button>
           <button type="button" className="btn-danger" disabled={!other || busy} onClick={submit}>{busy ? "Fusionando…" : "Fusionar clientes"}</button>

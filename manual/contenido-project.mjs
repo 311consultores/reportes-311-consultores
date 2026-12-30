@@ -293,3 +293,6 @@ aplicarE35(secciones, "project");
 
 import { aplicarE36 } from "./contenido-e36.mjs";
 aplicarE36(secciones);
+
+import { aplicarE37 } from "./contenido-e37.mjs";
+aplicarE37(secciones);

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { distributePastPayments } from "@/app/actions/finance";
 import { useDialogs } from "@/components/dialogs";
+import { Notice } from "@/components/toaster";
 
 /** Reparte en las cajas los cobros que ya estaban pagados antes de existir esta función. */
 export function DistributeButton({ count }: { count: number }) {
@@ -33,7 +34,7 @@ export function DistributeButton({ count }: { count: number }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <button type="button" className="btn" disabled={busy} onClick={click}>{busy ? "Repartiendo…" : `Repartir ${count} cobro(s) anteriores`}</button>
-      {msg && <span className={msg.ok ? "text-sm text-[#248A3D] dark:text-[#30D158]" : "text-sm text-destructive"}>{msg.text}</span>}
+      <Notice msg={msg} />
     </div>
   );
 }

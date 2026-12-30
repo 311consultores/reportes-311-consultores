@@ -2,6 +2,15 @@
 export type ChangeEntry = { id: string; date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: "e37", date: "2026-12-30", title: "Consistencia visual: colores, avisos, vacíos y deshacer", items: [
+    "Los estatus usan una sola regla de color en todo el sistema (azul = en proceso, ámbar = pendiente o por revisar, verde = terminado, aprobado o pagado, rojo = vencido o rechazado, gris = borrador o cancelado) y todas las etiquetas tienen la misma forma y tamaño (reportes, facturas, revisiones, reembolsos, registros, documentos, préstamos y nómina).",
+    "Botones con jerarquía clara: azul lleno solo para la acción principal; los botones de filtrar y de crear documentos pasaron a contorno. Los botones de aprobar, rechazar, activar y desactivar ahora se desactivan y dicen «Procesando…» mientras trabajan, para evitar el doble clic.",
+    "Avisos flotantes en la esquina: los de «guardado» se quitan solos y los errores se quedan hasta que los cierres. Reemplazan a los textos sueltos que aparecían junto a los botones.",
+    "Mientras se abre una pantalla se ve un esqueleto de carga en lugar de una pantalla en blanco.",
+    "Las listas sin datos (reportes, facturas, documentos, revisiones y registros) dicen qué hacer y ofrecen el botón correspondiente.",
+    "En los reportes, cada actividad indica «Guardado hace un momento» o la hora del último guardado, y avisa si hubo un error.",
+    "Notas: al archivar una nota o enviarla a la papelera aparece «Deshacer» unos segundos.",
+  ] },
   { id: "e36", date: "2026-12-29", title: "Tablas unificadas y vistas guardadas", items: [
     "Todas las listas del sistema (reportes, facturas, documentos, registros, usuarios, log, finanzas, desempeño y las listas de tareas) comparten el mismo estilo: el encabezado se queda fijo al bajar y el texto muy largo se corta con «…» y se lee completo al pasar el cursor.",
     "Nuevo selector de «Columnas» para mostrar u ocultar las que no uses (se recuerda por pantalla) y modo «Compacto» con menos espacio entre filas (se recuerda).",

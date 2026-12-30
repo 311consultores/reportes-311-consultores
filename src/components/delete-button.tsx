@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
 import { requestDeletion } from "@/app/actions/deletions";
 import { useDialogs } from "@/components/dialogs";
+import { Notice } from "@/components/toaster";
 
 const TITLES = {
   TASK: "actividad",
@@ -72,7 +73,7 @@ export function DeleteButton({
       >
         <Trash2 size={13} /> {isAdmin ? "Eliminar" : label}
       </button>
-      {error && <span className="text-xs text-destructive">{error}</span>}
+      <Notice error={error} />
     </span>
   );
 }

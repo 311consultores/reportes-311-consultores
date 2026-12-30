@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { ReportStatus } from "@prisma/client";
 import { changeStatus } from "@/app/actions/reports";
+import { Notice } from "@/components/toaster";
 
 export function StatusControls({
   reportId,
@@ -69,7 +70,7 @@ export function StatusControls({
           </div>
         </div>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <Notice error={error} />
     </div>
   );
 }

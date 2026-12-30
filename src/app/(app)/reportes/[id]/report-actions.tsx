@@ -7,6 +7,7 @@ import { FileDown, Send } from "lucide-react";
 import { sendReport } from "@/app/actions/reports";
 import { DeleteButton } from "@/components/delete-button";
 import { useDialogs } from "@/components/dialogs";
+import { Notice } from "@/components/toaster";
 
 export function ReportActions({
   reportId,
@@ -67,7 +68,7 @@ export function ReportActions({
           label="Solicitar eliminación del reporte"
         />
       )}
-      {msg && <span className={msg.ok ? "text-sm text-[#248A3D] dark:text-[#30D158]" : "text-sm text-destructive"}>{msg.text}</span>}
+      <Notice msg={msg} />
     </div>
   );
 }

@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { pill } from "@/lib/tone";
 import { useRouter } from "next/navigation";
 import { Check, FileWarning, Paperclip, X } from "lucide-react";
 import { approveAndPayReimbursement, payReimbursement, rejectReimbursement } from "@/app/actions/reimbursements";
 import { useDialogs } from "@/components/dialogs";
 import { PaySplitModal, type BalanceMap } from "@/components/pay-split-modal";
 import { fmtDate, formatCents } from "@/lib/finance";
-import { STATUS_COLOR, STATUS_LABEL, urgencyLabel, type ReimbStatus } from "@/lib/reimbursements";
+import { STATUS_TONE, STATUS_LABEL, urgencyLabel, type ReimbStatus } from "@/lib/reimbursements";
 import { cn } from "@/lib/utils";
+import { Notice } from "@/components/toaster";
 
 export type ReimbRow = {
   id: string; who: string; concept: string; cents: number; spentOn: string; urgency: string; client: string | null; project: string | null;
@@ -48,7 +50,7 @@ export function ReimbursementList({ rows, isAdmin, balances, openId }: { rows: R
           </button>
         ))}
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <Notice error={error} />
       {shown.length === 0 ? (
         <p className="card meta">No hay reembolsos en esta vista.</p>
       ) : (
@@ -65,7 +67,7 @@ export function ReimbursementList({ rows, isAdmin, balances, openId }: { rows: R
                 </div>
                 <div className="text-right">
                   <p className="text-lg font-semibold">{formatCents(r.cents)}</p>
-                  <span className="inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ backgroundColor: `${STATUS_COLOR[r.status]}22`, color: STATUS_COLOR[r.status] }}>{STATUS_LABEL[r.status]}</span>
+                  <span className={pill(STATUS_TONE[r.status])}>{STATUS_LABEL[r.status]}</span>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-sm">

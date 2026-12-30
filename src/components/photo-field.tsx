@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Camera, ZoomIn, ZoomOut } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Modal } from "@/components/modal";
+import { Notice } from "@/components/toaster";
 
 const OUT = 320; // la foto se guarda cuadrada y pequeña: pesa poco y llena bien el círculo
 const BOX = 288; // lado (px) del recuadro de recorte en pantalla
@@ -96,7 +97,7 @@ export function PhotoField({ name, userId, photoKey, current }: { name: string; 
           <Camera size={16} /> {preview || photoKey ? "Cambiar foto" : "Subir foto"}
         </button>
         <p className="text-xs text-zinc-500">PNG o JPG. Podrás acercar y centrar la foto en el círculo.</p>
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        <Notice error={error} />
       </div>
       <input ref={input} type="file" name={name} accept="image/png,image/jpeg" hidden onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
 

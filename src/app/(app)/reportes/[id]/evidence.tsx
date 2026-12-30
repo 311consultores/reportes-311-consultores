@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Paperclip, X } from "lucide-react";
 import { MAX_EVIDENCES } from "@/lib/limits";
+import { Notice } from "@/components/toaster";
 
 export type EvidenceItem = { id: string; url: string; type: string };
 
@@ -121,7 +122,7 @@ export function Evidence({
         </div>
       )}
       {!editable && items.length === 0 && <p className="text-xs text-zinc-500">Sin evidencias.</p>}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <Notice error={error} />
     </div>
   );
 }

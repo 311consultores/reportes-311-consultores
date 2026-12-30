@@ -1,5 +1,6 @@
 import type { Prisma, ReviewStatus, Role, SlideStatus } from "@prisma/client";
 import type { CurrentUser } from "@/lib/auth";
+import { TONE } from "@/lib/tone";
 
 // ---------- Textos y límites ----------
 export const REVIEW_STATUS_LABEL: Record<ReviewStatus, string> = {
@@ -18,10 +19,10 @@ export const SLIDE_STATUS_LABEL: Record<SlideStatus, string> = {
 
 /** Colores de cada estado de slide (texto y fondo), iguales en todas las pantallas. */
 export const SLIDE_STATUS_STYLE: Record<SlideStatus, string> = {
-  PENDIENTE: "bg-zinc-500/10 text-zinc-600 dark:text-zinc-300",
-  CAMBIOS: "bg-[#FF9500]/15 text-[#C93400] dark:text-[#FF9F0A]",
-  AJUSTADO: "bg-[#007AFF]/10 text-[#0062CC] dark:text-[#4DA3FF]",
-  APROBADO: "bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]",
+  PENDIENTE: TONE.neutral,
+  CAMBIOS: TONE.warn,
+  AJUSTADO: TONE.info,
+  APROBADO: TONE.ok,
 };
 
 export const CHANNELS = [
@@ -141,10 +142,10 @@ export const ART_KIND_LABEL = { NONE: "Sin arte", IMAGE: "Imagen", VIDEO: "Video
 export const assetUrl = (id: string) => `/api/revisiones/archivo/${id}`;
 
 export const REVIEW_STATUS_STYLE: Record<ReviewStatus, string> = {
-  BORRADOR: "bg-zinc-500/10 text-zinc-600 dark:text-zinc-300",
-  PUBLICADA: "bg-[#007AFF]/10 text-[#0062CC] dark:text-[#4DA3FF]",
-  EN_AJUSTES: "bg-[#FF9500]/15 text-[#C93400] dark:text-[#FF9F0A]",
-  APROBADA: "bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]",
+  BORRADOR: TONE.neutral,
+  PUBLICADA: TONE.warn, // esperando al cliente
+  EN_AJUSTES: TONE.info, // el equipo la está atendiendo
+  APROBADA: TONE.ok,
 };
 
 /** Cómo ve el cliente el estado de una revisión: etiqueta y botón. */

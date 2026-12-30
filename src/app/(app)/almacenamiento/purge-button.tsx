@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { useDialogs } from "@/components/dialogs";
 import { purgeOldReviewArt } from "@/app/actions/storage";
+import { Notice } from "@/components/toaster";
 
 export function PurgeButton({ reviewId, title, files }: { reviewId: string; title: string; files: number }) {
   const { askReason } = useDialogs();
@@ -22,7 +23,7 @@ export function PurgeButton({ reviewId, title, files }: { reviewId: string; titl
   return (
     <span className="inline-flex flex-col items-end">
       <button type="button" className="btn-outline px-2.5 py-1 text-xs text-[#FF3B30]" disabled={pending} onClick={go}><Trash2 size={12} /> Borrar anteriores</button>
-      {msg && <span className="text-xs text-destructive">{msg}</span>}
+      <Notice error={msg} />
     </span>
   );
 }

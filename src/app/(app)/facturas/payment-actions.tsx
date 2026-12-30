@@ -7,6 +7,7 @@ import type { InvoiceKind } from "@prisma/client";
 import { voidInvoicePayment } from "@/app/actions/invoices";
 import { useDialogs } from "@/components/dialogs";
 import { PayDialog } from "./pay-dialog";
+import { Notice } from "@/components/toaster";
 
 export function AddPaymentButton({ id, kind, today, balance, label }: { id: string; kind: InvoiceKind; today: string; balance: number; label?: string }) {
   const [open, setOpen] = useState(false);
@@ -30,7 +31,7 @@ export function VoidPaymentButton({ paymentId }: { paymentId: string }) {
         const r = await voidInvoicePayment(paymentId, reason);
         if (r.error) setError(r.error); else router.refresh();
       }}>Anular</button>
-      {error && <span className="block text-xs text-destructive">{error}</span>}
+      <Notice error={error} />
     </>
   );
 }

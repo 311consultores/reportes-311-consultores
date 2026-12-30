@@ -630,6 +630,13 @@ Pulsa **Save** y luego **Restart**. Abre https://reportes.311consultores.com e i
 - **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar. La tabla nueva puede quedarse; el código anterior la ignora.
 - **Manuales:** Editor v4.2, ADMINISTRADOR v3.2 y PROJECT 311 v3.2.
 
+### Evolutivo 37 (30 dic 2026) — Consistencia visual: colores, avisos, vacíos y deshacer
+- **Sin migración nueva.** Solo se sube el código (`app.zip` con la carpeta `app` adentro; se extrae en `reportes311/` para que quede `reportes311/app/server.js`), reiniciar en *Setup Node.js App* y abrir `/api/health`.
+- **Qué incluye:** una sola regla de color para los estatus, avisos flotantes (guardado se quita solo; los errores se quedan), botones con jerarquía y desactivados mientras trabajan, esqueleto de carga, listas vacías con guía, «Guardado hace…» en las actividades de los reportes y «Deshacer» al archivar o eliminar notas.
+- **Qué probar:** los colores de estatus en reportes, facturas y revisiones; un aviso de guardado y uno de error; una lista vacía; escribir en una actividad y ver «Guardado…»; archivar una nota y pulsar «Deshacer».
+- **Volver atrás:** restaurar la carpeta `app` del respaldo y reiniciar; no hay nada en la base de datos que deshacer.
+- **Manuales:** Editor v4.3, ADMINISTRADOR v3.3 y PROJECT 311 v3.3.
+
 ## 10. Respaldos
 
 - Base de datos: cPanel, *Backup*, o un *Cron Job* con `mysqldump`. Descarga una copia fuera del hosting con frecuencia.

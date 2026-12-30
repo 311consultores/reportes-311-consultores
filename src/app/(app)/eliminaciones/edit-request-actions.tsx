@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { resolveEditRequest } from "@/app/actions/reports";
+import { Notice } from "@/components/toaster";
 
 export function EditRequestActions({ id }: { id: string }) {
   const router = useRouter();
@@ -20,7 +21,7 @@ export function EditRequestActions({ id }: { id: string }) {
         <button type="button" className="btn" disabled={busy} onClick={() => run(true)}>Aprobar (vuelve a En proceso)</button>
         <button type="button" className="btn-outline" disabled={busy} onClick={() => run(false)}>Rechazar</button>
       </div>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <Notice error={error} />
     </div>
   );
 }

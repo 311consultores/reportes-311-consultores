@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Undo2 } from "lucide-react";
 import { revertInvoicePaid } from "@/app/actions/invoices";
 import { useDialogs } from "@/components/dialogs";
+import { Notice } from "@/components/toaster";
 
 /** Deshacer un pago: solo el Administrador, y con motivo. */
 export function RevertButton({ id }: { id: string }) {
@@ -34,7 +35,7 @@ export function RevertButton({ id }: { id: string }) {
       <button type="button" className="btn-outline" disabled={busy} onClick={click}>
         <Undo2 size={16} /> Revertir pago
       </button>
-      {error && <span className="text-sm text-destructive">{error}</span>}
+      <Notice error={error} />
     </span>
   );
 }

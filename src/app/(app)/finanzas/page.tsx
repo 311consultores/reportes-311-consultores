@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pill } from "@/lib/tone";
 import { Download } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { fmtDate, formatCents } from "@/lib/finance";
@@ -53,7 +54,7 @@ export default async function FinanzasPage({ searchParams }: { searchParams: Pro
           <label className="label" htmlFor="mes">Mes</label>
           <input id="mes" name="mes" type="month" defaultValue={mes} className="input" />
         </div>
-        <button className="btn" type="submit">Ver mes</button>
+        <button className="btn-outline" type="submit">Ver mes</button>
         <Link href="/finanzas?mes=todos" className="btn-outline">Todo el historial</Link>
         <p className="meta ml-auto">Periodo: <strong className="inline-block first-letter:uppercase">{period}</strong></p>
       </form>
@@ -188,8 +189,7 @@ export default async function FinanzasPage({ searchParams }: { searchParams: Pro
                 <tr key={r.key} className={cn(r.voided && "opacity-50")}>
                   <td className="td whitespace-nowrap">{fmtDate(r.date)}</td>
                   <td className="td">
-                    <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium",
-                      r.type === "Ingreso" ? "bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]" : r.type === "Egreso" ? "bg-[#FF3B30]/10 text-[#D70015] dark:text-[#FF453A]" : "bg-zinc-500/10 text-zinc-600 dark:text-zinc-300")}>
+                    <span className={pill(r.type === "Ingreso" ? "ok" : r.type === "Egreso" ? "danger" : "neutral")}>
                       {r.type}
                     </span>
                     {r.voided && <span className="ml-1 text-xs text-zinc-500">Anulado</span>}

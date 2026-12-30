@@ -7,6 +7,7 @@ import type { InvoiceKind } from "@prisma/client";
 import { removeInvoiceFile } from "@/app/actions/invoices";
 import { useDialogs } from "@/components/dialogs";
 import { MAX_INVOICE_FILE, SLOT_INFO, SLOTS_BY_KIND, type FileSlot } from "@/lib/invoice-files";
+import { Notice } from "@/components/toaster";
 
 /** Sube un archivo a una factura o recibo ya registrado. Devuelve el error, si lo hubo. */
 export async function uploadInvoiceFile(invoiceId: string, slot: FileSlot, file: File): Promise<string | null> {
@@ -101,7 +102,7 @@ export function FilesPanel({ invoiceId, kind, files }: { invoiceId: string; kind
           );
         })}
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <Notice error={error} />
     </section>
   );
 }
