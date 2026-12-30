@@ -196,7 +196,7 @@ export async function updateUser(_p: State, fd: FormData): Promise<State> {
   const d = parsed.data;
 
   const target = await prisma.user.findUnique({ where: { id: d.id }, select: { role: true, active: true, photoUrl: true } });
-  if (!target || isTeamRole(target.role)) return { error: "Usuario no encontrado" };
+  if (!target || isTeamRole(target.role)) return { error: "No se encontró a esa persona. Recarga la pantalla e inténtalo de nuevo." };
   if (me.role === "EDITOR" && (target.role !== "CLIENTE" || d.role !== "CLIENTE")) return { error: "El Editor solo puede editar usuarios CLIENTE" };
   if (target.role === "ADMIN" && d.role !== "ADMIN" && target.active && (await prisma.user.count({ where: { role: "ADMIN", active: true } })) <= 1) return { error: "No puedes quitar el rol al único Administrador activo" };
   if (d.password && d.password.length < 8) return { error: "La contraseña debe tener al menos 8 caracteres" };
@@ -262,7 +262,7 @@ export async function deleteUser(userId: string, reason: string): Promise<{ erro
       },
     },
   });
-  if (!u) return { error: "Usuario no encontrado" };
+  if (!u) return { error: "No se encontró a esa persona. Recarga la pantalla e inténtalo de nuevo." };
   if (u.role === "ADMIN" && u.active && (await prisma.user.count({ where: { role: "ADMIN", active: true } })) <= 1) {
     return { error: "No puedes eliminar al único Administrador activo" };
   }

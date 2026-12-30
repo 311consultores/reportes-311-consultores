@@ -106,7 +106,7 @@ export function PayrollClient({ rows, config, today, balances }: { rows: PayWeek
                   </p>
                 )}
                 <details className="text-sm">
-                  <summary className="cursor-pointer text-xs font-medium text-[#007AFF]">Ver desglose por persona</summary>
+                  <summary className="cursor-pointer text-xs font-medium text-[#0066CC] dark:text-[#4DA3FF]">Ver desglose por persona</summary>
                   <ul className="mt-2 divide-y divide-black/5 rounded-xl border border-black/5 dark:divide-white/10 dark:border-white/10">
                     {w.breakdown.map((r) => (
                       <li key={r.userId} className="space-y-0.5 px-3 py-1.5">

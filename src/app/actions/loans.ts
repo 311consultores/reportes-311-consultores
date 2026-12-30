@@ -134,7 +134,7 @@ export async function addLoanPayment(_p: State, fd: FormData): Promise<State> {
 /** Anula un abono (queda marcado con el motivo): el dinero sale otra vez de la caja a la que había regresado. */
 export async function voidLoanPayment(id: string, reason: string): Promise<{ error?: string }> {
   const user = await requireUser(["ADMIN"]);
-  if (reason.trim().length < 3) return { error: "Escribe el motivo" };
+  if (reason.trim().length < 3) return { error: "Escribe el motivo (mínimo 3 caracteres); queda registrado en el historial." };
   try {
     await prisma.$transaction(async (tx) => {
       const p = await tx.loanPayment.findUnique({ where: { id }, include: { loan: { select: { concept: true } } } });
@@ -155,7 +155,7 @@ export async function voidLoanPayment(id: string, reason: string): Promise<{ err
 /** Anula un préstamo (no se borra): si el dinero salió de las cajas al registrarlo, regresa a ellas. Primero deben anularse sus abonos. */
 export async function voidLoan(id: string, reason: string): Promise<{ error?: string }> {
   const user = await requireUser(["ADMIN"]);
-  if (reason.trim().length < 3) return { error: "Escribe el motivo" };
+  if (reason.trim().length < 3) return { error: "Escribe el motivo (mínimo 3 caracteres); queda registrado en el historial." };
   try {
     await prisma.$transaction(async (tx) => {
       const l = await tx.loan.findUnique({ where: { id }, include: { origins: true, payments: { where: { voidedAt: null }, select: { id: true } } } });

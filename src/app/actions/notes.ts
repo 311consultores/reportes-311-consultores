@@ -72,7 +72,7 @@ export type NotePatch = {
 export async function updateNote(id: string, patch: NotePatch): Promise<Result> {
   const user = await staff();
   const a = await access(user, id);
-  if (!a || a.note.trashedAt) return { error: "La nota no existe" };
+  if (!a || a.note.trashedAt) return { error: "Esa nota ya no existe. Recarga la pantalla para ver tus notas actualizadas." };
   if (!a.canEdit) return { error: "Solo puedes ver esta nota" };
 
   const data: Record<string, unknown> = {};
@@ -124,7 +124,7 @@ async function ownerOnly(id: string) {
 /** Fijar / archivar (solo el dueño). */
 export async function setNoteFlags(id: string, flags: { pinned?: boolean; archived?: boolean }): Promise<Result> {
   const o = await ownerOnly(id);
-  if (!o) return { error: "La nota no existe" };
+  if (!o) return { error: "Esa nota ya no existe. Recarga la pantalla para ver tus notas actualizadas." };
   await prisma.note.update({
     where: { id },
     data: { ...(flags.pinned !== undefined ? { pinned: flags.pinned } : {}), ...(flags.archived !== undefined ? { archivedAt: flags.archived ? new Date() : null, ...(flags.archived ? { pinned: false } : {}) } : {}) },
@@ -136,7 +136,7 @@ export async function setNoteFlags(id: string, flags: { pinned?: boolean; archiv
 /** A la papelera (se borra definitivamente a los 30 días). */
 export async function trashNote(id: string): Promise<Result> {
   const o = await ownerOnly(id);
-  if (!o) return { error: "La nota no existe" };
+  if (!o) return { error: "Esa nota ya no existe. Recarga la pantalla para ver tus notas actualizadas." };
   await prisma.note.update({ where: { id }, data: { trashedAt: new Date(), pinned: false } });
   revalidatePath("/notas");
   return { ok: true };
@@ -144,7 +144,7 @@ export async function trashNote(id: string): Promise<Result> {
 
 export async function restoreNote(id: string): Promise<Result> {
   const o = await ownerOnly(id);
-  if (!o) return { error: "La nota no existe" };
+  if (!o) return { error: "Esa nota ya no existe. Recarga la pantalla para ver tus notas actualizadas." };
   await prisma.note.update({ where: { id }, data: { trashedAt: null } });
   revalidatePath("/notas");
   return { ok: true };
@@ -195,7 +195,7 @@ export async function deleteLabel(id: string): Promise<Result> {
 
 export async function setNoteLabels(id: string, labelIds: string[]): Promise<Result> {
   const o = await ownerOnly(id);
-  if (!o) return { error: "La nota no existe" };
+  if (!o) return { error: "Esa nota ya no existe. Recarga la pantalla para ver tus notas actualizadas." };
   const valid = (await prisma.noteLabel.findMany({ where: { id: { in: labelIds }, ownerId: o.user.id }, select: { id: true } })).map((l) => l.id);
   await prisma.$transaction([
     prisma.noteLabelLink.deleteMany({ where: { noteId: id } }),

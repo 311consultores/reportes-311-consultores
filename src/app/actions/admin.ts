@@ -69,7 +69,7 @@ export async function updateClientLogo(_p: State, fd: FormData): Promise<State> 
   await requireUser(["ADMIN", "EDITOR"]);
   const clientId = z.string().uuid().safeParse(fd.get("clientId"));
   const file = fd.get("logo");
-  if (!clientId.success || !(file instanceof File) || file.size === 0) return { error: "Selecciona una imagen PNG o JPG" };
+  if (!clientId.success || !(file instanceof File) || file.size === 0) return { error: "Selecciona una imagen en formato PNG o JPG." };
   const v = await validateLogo(file);
   if (!v.ok) return { error: v.error };
   await replaceClientLogo(clientId.data, v);

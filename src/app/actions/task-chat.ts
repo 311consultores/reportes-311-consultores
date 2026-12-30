@@ -65,9 +65,9 @@ export async function getTaskMessages(taskId: string): Promise<ChatMessage[]> {
 export async function setMessageDone(messageId: string, done: boolean): Promise<{ error?: string; ok?: boolean }> {
   const user = await requireUser(STAFF_ROLES);
   const msg = await prisma.taskMessage.findUnique({ where: { id: messageId } });
-  if (!msg) return { error: "El comentario no existe" };
+  if (!msg) return { error: "Ese comentario ya no existe. Recarga la pantalla para ver el chat actualizado." };
   const task = await taskFor(user, msg.taskId);
-  if (!task) return { error: "La tarea no existe" };
+  if (!task) return { error: "Esa tarea ya no existe (es probable que alguien la eliminó). Recarga la pantalla para ver la lista actualizada." };
   if (!msg.markable) return { error: "Este comentario es anterior a la función y no se puede marcar" };
   if (msg.userId === user.id) return { error: "No puedes marcar como listo tu propio comentario" };
 
@@ -94,7 +94,7 @@ export async function setMessageDone(messageId: string, done: boolean): Promise<
 export async function sendTaskMessage(input: { taskId: string; bodyHtml: string; gifUrl?: string | null; attachmentIds?: string[] }): Promise<{ error?: string; ok?: boolean }> {
   const user = await requireUser(STAFF_ROLES);
   const task = await taskFor(user, input.taskId);
-  if (!task) return { error: "La tarea no existe" };
+  if (!task) return { error: "Esa tarea ya no existe (es probable que alguien la eliminó). Recarga la pantalla para ver la lista actualizada." };
 
   const body = sanitizeRichHtml(input.bodyHtml ?? "");
   const gifUrl = input.gifUrl && /^https:\/\/([\w-]+\.)*giphy\.com\/[^\s]+$/i.test(input.gifUrl) ? input.gifUrl.slice(0, 1000) : null;

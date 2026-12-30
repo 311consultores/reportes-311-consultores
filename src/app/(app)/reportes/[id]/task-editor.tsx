@@ -138,7 +138,7 @@ export function TaskEditor({
   const btn = (active: boolean) =>
     cn(
       "rounded-lg p-1.5 transition-all duration-200 ease-out hover:bg-black/5 active:scale-[0.95] dark:hover:bg-white/10",
-      active && "bg-[#007AFF]/10 text-[#007AFF]",
+      active && "bg-[#007AFF]/10 text-[#0066CC] dark:text-[#4DA3FF]",
     );
 
   const heading = title.trim() ? `Actividad ${number} — ${title.trim()}` : `Actividad ${number}`;

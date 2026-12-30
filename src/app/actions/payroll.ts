@@ -119,7 +119,7 @@ export async function payPendingPayroll(id: string, input: { userIds?: string[];
 export async function voidPayrollWeek(id: string, reason: string): Promise<Res> {
   const admin = await requireUser(["ADMIN"]);
   const why = reason.trim();
-  if (why.length < 3) return { error: "Escribe el motivo" };
+  if (why.length < 3) return { error: "Escribe el motivo (mínimo 3 caracteres); queda registrado en el historial." };
   try {
     await prisma.$transaction(async (tx) => {
       const w = await tx.payrollWeek.findUnique({ where: { id } });
@@ -214,7 +214,7 @@ export async function resetPayrollWeek(id: string): Promise<Res> {
     where: { id, status: "PROGRAMADA" },
     data: { breakdown: JSON.stringify(cfg), baseTotal: centsToDecimal(payableTotal(cfg)), adjustment: 0, adjustmentNote: null, edited: false },
   });
-  if (!r.count) return { error: "Esta semana ya está pagada" };
+  if (!r.count) return { error: "Esta semana ya está pagada. Recarga la pantalla para ver su estado." };
   refresh();
   return { ok: true };
 }

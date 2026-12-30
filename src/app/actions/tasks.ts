@@ -189,7 +189,7 @@ export async function createTask(fd: FormData): Promise<Result> {
 export async function updateTask(taskId: string, fd: FormData): Promise<Result> {
   const user = await requireUser(TASK_MANAGER_ROLES);
   const current = await prisma.task.findUnique({ where: { id: taskId }, include: { assignees: true } });
-  if (!current) return { error: "La tarea no existe" };
+  if (!current) return { error: "Esa tarea ya no existe (es probable que alguien la eliminó). Recarga la pantalla para ver la lista actualizada." };
   const wasDraft = current.status === "BORRADOR";
   const wantedStatus = String(fd.get("status") ?? "BORRADOR") as TaskStatus;
   const promoteTo: TaskStatus | null = wasDraft && wantedStatus !== "BORRADOR" && CREATE_STATUSES.includes(wantedStatus) ? wantedStatus : null;
@@ -275,9 +275,9 @@ export async function moveTask(taskId: string, to: TaskStatus, opts: { note?: st
     where: { id: taskId },
     include: { assignees: { select: { userId: true, user: { select: { email: true } } } }, client: { select: { companyName: true } }, project: { select: { projectName: true } } },
   });
-  if (!task) return { error: "La tarea no existe" };
+  if (!task) return { error: "Esa tarea ya no existe (es probable que alguien la eliminó). Recarga la pantalla para ver la lista actualizada." };
   const mine = task.assignees.some((a) => a.userId === user.id);
-  if (!isOps(user) && (!mine || !isPublished(task))) return { error: "Esa tarea no es tuya" };
+  if (!isOps(user) && (!mine || !isPublished(task))) return { error: "Esa tarea no está asignada a ti. Pide a quien la creó que te agregue." };
   if (isWaiting(task)) {
     const prev = task.prevTaskId ? await prisma.task.findUnique({ where: { id: task.prevTaskId }, select: { title: true } }) : null;
     return { error: `Esta tarea está en espera: se activa cuando se apruebe «${prev?.title ?? "la tarea anterior"}»` };
@@ -360,13 +360,13 @@ export async function openSurprise(taskId: string): Promise<Result> {
 /** Cambia la fecha de entrega arrastrando la tarea a otro día del calendario (solo Admin y Editor); conserva la hora. */
 export async function rescheduleTask(taskId: string, day: string): Promise<Result> {
   const user = await requireUser(TASK_MANAGER_ROLES);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Fecha no válida" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "La fecha no es válida. Elígela de nuevo en el calendario." };
   const task = await prisma.task.findUnique({ where: { id: taskId }, include: { assignees: { select: { userId: true } } } });
-  if (!task) return { error: "La tarea no existe" };
+  if (!task) return { error: "Esa tarea ya no existe (es probable que alguien la eliminó). Recarga la pantalla para ver la lista actualizada." };
   if (isWaiting(task)) return { error: "La tarea está en espera: su fecha se calcula cuando se apruebe la anterior" };
   const time = toMxInput(task.dueAt).slice(11, 16);
   const next = parseMxInput(`${day}T${time}`);
-  if (!next) return { error: "Fecha no válida" };
+  if (!next) return { error: "La fecha no es válida. Elígela de nuevo en el calendario." };
   if (next.getTime() === task.dueAt.getTime()) return { ok: true };
   await prisma.$transaction([
     prisma.task.update({ where: { id: taskId }, data: { dueAt: next, reminderSentAt: null } }),
@@ -383,13 +383,13 @@ export async function rescheduleTask(taskId: string, day: string): Promise<Resul
  */
 export async function rescheduleAppearance(taskId: string, day: string): Promise<Result> {
   const user = await requireUser(TASK_MANAGER_ROLES);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Fecha no válida" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "La fecha no es válida. Elígela de nuevo en el calendario." };
   const task = await prisma.task.findUnique({ where: { id: taskId }, select: { id: true, title: true, publishAt: true, dueAt: true, status: true } });
-  if (!task) return { error: "La tarea no existe" };
+  if (!task) return { error: "Esa tarea ya no existe (es probable que alguien la eliminó). Recarga la pantalla para ver la lista actualizada." };
   if (!task.publishAt || task.publishAt.getTime() <= Date.now()) return { error: "Esta tarea ya apareció: ya no está programada" };
   const time = toMxInput(task.publishAt).slice(11, 16);
   const next = parseMxInput(`${day}T${time}`);
-  if (!next) return { error: "Fecha no válida" };
+  if (!next) return { error: "La fecha no es válida. Elígela de nuevo en el calendario." };
   if (next.getTime() === task.publishAt.getTime()) return { ok: true };
   if (next.getTime() <= Date.now() + 60_000) return { error: "Esa hora ya pasó: elige un día posterior" };
   if (next.getTime() >= task.dueAt.getTime()) return { error: `La tarea debe aparecer antes de su entrega (${formatMx(task.dueAt)})` };
@@ -419,11 +419,11 @@ function subtaskOps(taskId: string, incoming: { id: string | null; title: string
 export async function toggleSubtask(subtaskId: string, done: boolean): Promise<Result> {
   const user = await requireUser(STAFF_ROLES);
   const sub = await prisma.subtask.findUnique({ where: { id: subtaskId }, include: { task: { include: { assignees: { select: { userId: true } } } } } });
-  if (!sub) return { error: "La subtarea no existe" };
+  if (!sub) return { error: "Esa subtarea ya no existe. Recarga la pantalla para ver la tarea actualizada." };
   if (isWaiting(sub.task)) return { error: "La tarea está en espera de que se apruebe la anterior: aún no se pueden marcar subtareas" };
   const ops = isOps(user);
   if (!ops) {
-    if (!sub.task.assignees.some((a) => a.userId === user.id) || !isPublished(sub.task)) return { error: "Esa tarea no es tuya" };
+    if (!sub.task.assignees.some((a) => a.userId === user.id) || !isPublished(sub.task)) return { error: "Esa tarea no está asignada a ti. Pide a quien la creó que te agregue." };
     if (sub.task.status === "TERMINADA") return { error: "La tarea ya fue aceptada: solo puedes consultarla" };
   }
   if (sub.done === done) return { ok: true, taskId: sub.taskId };
@@ -451,7 +451,7 @@ export async function addTaskAssignees(taskId: string, userIds: string[]): Promi
     where: { id: taskId },
     include: { assignees: { select: { userId: true } }, client: { select: { companyName: true } }, project: { select: { projectName: true } } },
   });
-  if (!task) return { error: "La tarea no existe" };
+  if (!task) return { error: "Esa tarea ya no existe (es probable que alguien la eliminó). Recarga la pantalla para ver la lista actualizada." };
   const have = new Set(task.assignees.map((a) => a.userId));
   const wanted = [...new Set(userIds.filter((s) => /^[0-9a-f-]{36}$/i.test(s) && !have.has(s)))];
   const people = await prisma.user.findMany({ where: { id: { in: wanted }, role: { in: ASSIGNABLE_ROLES }, active: true }, select: { id: true, name: true, email: true } });
@@ -473,7 +473,7 @@ export async function addTaskAssignees(taskId: string, userIds: string[]): Promi
 export async function removeTaskAssignee(taskId: string, userId: string): Promise<Result> {
   const user = await requireUser(TASK_MANAGER_ROLES);
   const task = await prisma.task.findUnique({ where: { id: taskId }, include: { assignees: { include: { user: { select: { name: true } } } } } });
-  if (!task) return { error: "La tarea no existe" };
+  if (!task) return { error: "Esa tarea ya no existe (es probable que alguien la eliminó). Recarga la pantalla para ver la lista actualizada." };
   const target = task.assignees.find((a) => a.userId === userId);
   if (!target) return { error: "Esa persona ya no está asignada" };
   if (task.assignees.length <= 1 && task.status !== "BORRADOR") return { error: "La tarea debe tener al menos una persona asignada" };

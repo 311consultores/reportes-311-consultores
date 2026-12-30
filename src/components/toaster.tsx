@@ -41,10 +41,10 @@ export function Toaster() {
         return (
           <div key={t.id} role={t.kind === "error" ? "alert" : "status"}
             className={cn("glass pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-2xl px-4 py-3 text-sm shadow-xl", t.kind === "error" && "border-[#FF3B30]/40")}>
-            <Icon size={18} className={cn("mt-0.5 shrink-0", t.kind === "success" ? "text-[#34C759]" : t.kind === "error" ? "text-[#FF3B30]" : "text-[#007AFF]")} />
+            <Icon size={18} className={cn("mt-0.5 shrink-0", t.kind === "success" ? "text-[#34C759]" : t.kind === "error" ? "text-[#FF3B30]" : "text-[#0066CC] dark:text-[#4DA3FF]")} />
             <span className="min-w-0 flex-1 break-words">{t.message}</span>
             {t.actionLabel && (
-              <button type="button" onClick={async () => { dismiss(t.id); await t.onAction?.(); }} className="shrink-0 font-semibold text-[#007AFF] hover:underline">{t.actionLabel}</button>
+              <button type="button" onClick={async () => { dismiss(t.id); await t.onAction?.(); }} className="shrink-0 font-semibold text-[#0066CC] dark:text-[#4DA3FF] hover:underline">{t.actionLabel}</button>
             )}
             <button type="button" aria-label="Cerrar aviso" onClick={() => dismiss(t.id)} className="shrink-0 rounded-lg p-0.5 text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10"><X size={14} /></button>
           </div>

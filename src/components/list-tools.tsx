@@ -202,7 +202,7 @@ export function ListTools() {
             </div>
           )}
         </div>
-        <button type="button" className={cn(pill, compact && "!bg-[#007AFF]/10 text-[#007AFF]")} onClick={() => { setMenu(""); toggleCompact(); }} aria-pressed={compact}>
+        <button type="button" className={cn(pill, compact && "!bg-[#007AFF]/10 text-[#0066CC] dark:text-[#4DA3FF]")} onClick={() => { setMenu(""); toggleCompact(); }} aria-pressed={compact}>
           <Rows3 size={15} /> Compacto
         </button>
         <div className="relative">
@@ -220,7 +220,7 @@ export function ListTools() {
                 </div>
               ))}
               <div className="mt-1 border-t border-black/5 pt-1 dark:border-white/10">
-                <button type="button" disabled={!hasFilters} onClick={onSave} className="w-full rounded-lg px-2 py-1.5 text-left text-sm font-medium text-[#007AFF] hover:bg-black/5 disabled:cursor-not-allowed disabled:text-zinc-400 disabled:hover:bg-transparent dark:hover:bg-white/10">
+                <button type="button" disabled={!hasFilters} onClick={onSave} className="w-full rounded-lg px-2 py-1.5 text-left text-sm font-medium text-[#0066CC] dark:text-[#4DA3FF] hover:bg-black/5 disabled:cursor-not-allowed disabled:text-zinc-400 disabled:hover:bg-transparent dark:hover:bg-white/10">
                   + Guardar filtros actuales
                 </button>
                 {!hasFilters && <p className="meta px-2 pb-1 text-xs">Aplica algún filtro para poder guardarlo.</p>}
@@ -229,13 +229,13 @@ export function ListTools() {
           )}
         </div>
         <span className="meta ml-auto">{primary.rows} {primary.rows === 1 ? "resultado" : "resultados"}</span>
-        {msg && <span className="text-sm font-medium text-[#007AFF]" role="status">{msg}</span>}
+        {msg && <span className="text-sm font-medium text-[#0066CC] dark:text-[#4DA3FF]" role="status">{msg}</span>}
       </div>
 
       {hasFilters && (
         <div className="flex flex-wrap items-center gap-2">
           {chips.map((c) => (
-            <span key={c.key} className="inline-flex items-center gap-1 rounded-full bg-[#007AFF]/10 px-3 py-1 text-xs font-medium text-[#007AFF]">
+            <span key={c.key} className="inline-flex items-center gap-1 rounded-full bg-[#007AFF]/10 px-3 py-1 text-xs font-medium text-[#0066CC] dark:text-[#4DA3FF]">
               {c.text}
               <button type="button" aria-label={`Quitar filtro ${c.text}`} onClick={() => without([c.key])} className="rounded-full p-0.5 hover:bg-[#007AFF]/20"><X size={12} /></button>
             </span>

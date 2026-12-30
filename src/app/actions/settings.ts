@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { STAFF_ROLES } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { validateLogo, replaceLogo311, setSetting } from "@/lib/branding";
+import { TEXT_SIZE_KEY } from "@/lib/text-size";
 import { whatsappLink, WHATSAPP_KEY } from "@/lib/review-help";
 
 type State = { error?: string; ok?: boolean } | undefined;
@@ -13,7 +14,7 @@ type State = { error?: string; ok?: boolean } | undefined;
 export async function uploadLogo311(_p: State, fd: FormData): Promise<State> {
   await requireUser(["ADMIN"]);
   const file = fd.get("logo");
-  if (!(file instanceof File) || file.size === 0) return { error: "Selecciona una imagen PNG o JPG" };
+  if (!(file instanceof File) || file.size === 0) return { error: "Selecciona una imagen en formato PNG o JPG." };
   const v = await validateLogo(file);
   if (!v.ok) return { error: v.error };
   await replaceLogo311(v);
@@ -39,3 +40,10 @@ export async function saveReviewsWhatsapp(_p: State, fd: FormData): Promise<Stat
   return { ok: true };
 }
 
+
+/** Tamaño del texto del portal (normal o grande). Se guarda en la cuenta, en la tabla de ajustes (sin columna nueva). */
+export async function setTextSize(size: "normal" | "large") {
+  const user = await requireUser(STAFF_ROLES);
+  if (size !== "normal" && size !== "large") return;
+  await setSetting(TEXT_SIZE_KEY(user.id), size);
+}

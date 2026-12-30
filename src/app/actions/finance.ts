@@ -85,7 +85,7 @@ export async function createExpense(_p: State, fd: FormData): Promise<State> {
 
 export async function voidExpense(id: string, reason: string): Promise<{ error?: string }> {
   const user = await requireUser(["ADMIN"]);
-  if (reason.trim().length < 3) return { error: "Escribe el motivo" };
+  if (reason.trim().length < 3) return { error: "Escribe el motivo (mínimo 3 caracteres); queda registrado en el historial." };
   try {
     await prisma.$transaction(async (tx) => {
       const e = await tx.expense.findUnique({ where: { id } });
@@ -163,7 +163,7 @@ export async function createMovement(_p: State, fd: FormData): Promise<State> {
 
 export async function voidMovement(id: string, reason: string): Promise<{ error?: string }> {
   const user = await requireUser(["ADMIN"]);
-  if (reason.trim().length < 3) return { error: "Escribe el motivo" };
+  if (reason.trim().length < 3) return { error: "Escribe el motivo (mínimo 3 caracteres); queda registrado en el historial." };
   try {
     await prisma.$transaction(async (tx) => {
       const m = await tx.movement.findUnique({ where: { id } });

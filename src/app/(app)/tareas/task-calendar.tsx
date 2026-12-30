@@ -104,7 +104,7 @@ export function TaskCalendar({ tasks, canDrag, onOpen, onReschedule, birthdays, 
             {isToday ? <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#007AFF] px-1 text-white">{+k.slice(8)}</span> : +k.slice(8)}
           </p>
         ) : (
-          <p className={cn("text-xs font-semibold capitalize", isToday ? "text-[#007AFF]" : "text-zinc-500")}>
+          <p className={cn("text-xs font-semibold capitalize", isToday ? "text-[#0066CC] dark:text-[#4DA3FF]" : "text-zinc-500")}>
             {dayLabel(k, { weekday: "short", day: "numeric", month: "short" })}{isToday ? " · hoy" : ""}
           </p>
         )}
@@ -219,7 +219,7 @@ export function TaskCalendar({ tasks, canDrag, onOpen, onReschedule, birthdays, 
           )}
           {upcoming.keys.map((k) => (
             <section key={k} className="card overflow-hidden p-0">
-              <h3 className={cn("px-4 py-2 text-sm font-semibold capitalize", k === todayKey ? "bg-[#007AFF]/10 text-[#007AFF]" : "bg-black/[0.03] dark:bg-white/[0.04]")}>
+              <h3 className={cn("px-4 py-2 text-sm font-semibold capitalize", k === todayKey ? "bg-[#007AFF]/10 text-[#0066CC] dark:text-[#4DA3FF]" : "bg-black/[0.03] dark:bg-white/[0.04]")}>
                 {k === todayKey ? "Hoy · " : k === addDays(todayKey, 1) ? "Mañana · " : ""}{dayLabel(k, { weekday: "long", day: "numeric", month: "long" })}
               </h3>
               <div className="divide-y divide-black/5 dark:divide-white/10">

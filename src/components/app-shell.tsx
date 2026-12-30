@@ -11,6 +11,8 @@ import { ScrollToTop } from "@/components/scroll-to-top";
 import { CommandPalette, SearchButton, type Shortcut } from "@/components/command-palette";
 import { BreadcrumbProvider, Breadcrumbs } from "@/components/breadcrumbs";
 import { ListTools } from "@/components/list-tools";
+import { PageHelp } from "@/components/page-help";
+import { WelcomeTour } from "@/components/welcome-tour";
 
 const ICONS = { inicio: Home, notas: StickyNote, app: Smartphone, tareas: KanbanSquare, reportes: FileText, clientes: Building2, registros: UserPlus, facturas: Receipt, finanzas: Wallet, desempeno: Gauge, retas: Gamepad2, documentos: FileSignature, revisiones: Presentation, reembolsos: HandCoins, general: Settings, log: ScrollText, usuarios: Users, novedades: Sparkles, almacenamiento: HardDrive };
 export type IconName = keyof typeof ICONS;
@@ -62,6 +64,7 @@ function Group({ group, open, onToggle, path, collapsed }: { group: NavGroup; op
           type="button"
           onClick={onToggle}
           aria-expanded={open}
+          data-tour={`group-${group.id}`}
           className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold uppercase tracking-wide text-zinc-500 transition-all duration-200 ease-out hover:bg-black/5 dark:hover:bg-white/10"
         >
           <span className="flex-1 text-left">{group.title}</span>
@@ -100,7 +103,7 @@ const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 
 /** Estructura de la aplicación: menú lateral (grupos que se recuerdan, modo íconos), buscador ⌘K, migas de pan y barra inferior en celular. */
 export function AppShell({
-  brand, groups, bottomGroups, footer, mobileTabs, actions = [], canSearch = true, children,
+  brand, groups, bottomGroups, footer, mobileTabs, actions = [], canSearch = true, role, children,
 }: {
   brand: React.ReactNode;
   groups: NavGroup[];
@@ -109,6 +112,7 @@ export function AppShell({
   mobileTabs: NavItem[];
   actions?: Shortcut[];
   canSearch?: boolean;
+  role: string;
   children: React.ReactNode;
 }) {
   const path = usePathname();
@@ -168,6 +172,7 @@ export function AppShell({
           </button>
           <span className="flex-1 text-sm font-semibold tracking-tight">Portal de Operaciones</span>
           <SearchButton compact />
+          <PageHelp role={role} />
         </header>
 
         {drawer && <div className="fixed inset-0 z-30 bg-black/30 backdrop-blur-sm lg:hidden" onClick={() => setDrawer(false)} aria-hidden />}
@@ -190,7 +195,7 @@ export function AppShell({
               {collapsed ? <ChevronsRight size={18} /> : <ChevronsLeft size={18} />}
             </button>
           </div>
-          <nav className="flex-1 space-y-2 overflow-y-auto">
+          <nav data-tour="menu" aria-label="Menú principal" className="flex-1 space-y-2 overflow-y-auto">
             {groups.map((g) => <Group key={g.id} group={g} open={!!openMap[g.id]} onToggle={() => toggle(g.id)} path={path} collapsed={collapsed} />)}
           </nav>
           <div className="space-y-2 border-t border-black/5 pt-3 dark:border-white/10">
@@ -202,18 +207,18 @@ export function AppShell({
         <main className="min-w-0 flex-1 p-4 pb-24 pt-20 lg:p-10 lg:pb-10">
           <div className="mb-5 flex items-center justify-between gap-3">
             <Breadcrumbs />
-            <div className="hidden shrink-0 lg:block lg:w-64"><SearchButton /></div>
+            <div className="hidden shrink-0 items-center gap-2 lg:flex"><div className="w-64"><SearchButton /></div><PageHelp role={role} /></div>
           </div>
           <Suspense fallback={null}><ListTools /></Suspense>
           {children}
         </main>
 
-        <nav aria-label="Navegación rápida" className="glass fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-x-0 border-b-0 px-1 pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <nav aria-label="Navegación rápida" data-tour="mobile-nav" className="glass fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-x-0 border-b-0 px-1 pb-[env(safe-area-inset-bottom)] lg:hidden">
           {mobileTabs.slice(0, 4).map((t) => {
             const Icon = ICONS[t.icon];
             const active = isActive(path, t.href);
             return (
-              <Link key={t.href} href={t.href} className={cn("relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition-colors", active ? "text-[#007AFF]" : "text-zinc-500")}>
+              <Link key={t.href} href={t.href} className={cn("relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition-colors", active ? "text-[#0066CC] dark:text-[#4DA3FF]" : "text-zinc-500")}>
                 <Icon size={22} />
                 {t.label}
                 {!!t.badge && <span className="absolute right-[22%] top-1 rounded-full bg-[#FF3B30] px-1.5 text-[10px] font-semibold leading-4 text-white">{t.badge}</span>}
@@ -227,6 +232,7 @@ export function AppShell({
           </button>
         </nav>
 
+        <WelcomeTour role={role} groups={all} />
         <CommandPalette shortcuts={shortcuts} canSearch={canSearch} />
         <ScrollToTop />
       </div>

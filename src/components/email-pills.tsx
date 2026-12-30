@@ -39,7 +39,7 @@ export function EmailPills({
     <div>
       <div className="input flex min-h-[2.75rem] flex-wrap items-center gap-1.5 !py-1.5">
         {list.map((e) => (
-          <span key={e} className="inline-flex items-center gap-1 rounded-full bg-[#007AFF]/10 py-0.5 pl-2.5 pr-1 text-sm text-[#007AFF]">
+          <span key={e} className="inline-flex items-center gap-1 rounded-full bg-[#007AFF]/10 py-0.5 pl-2.5 pr-1 text-sm text-[#0066CC] dark:text-[#4DA3FF]">
             {e}
             <button type="button" aria-label={`Quitar ${e}`} onClick={() => setList((p) => p.filter((x) => x !== e))} className="rounded-full p-0.5 hover:bg-[#007AFF]/20">
               <X size={13} />

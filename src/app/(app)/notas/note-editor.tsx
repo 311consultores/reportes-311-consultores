@@ -76,7 +76,7 @@ export function NoteEditor({ note, data, onClose }: { note: NoteCard; data: Baul
 
   const project = data.clients.find((c) => c.id === link.clientId)?.projects ?? [];
   const toggle = (p: Exclude<Panel, null>) => setPanel((cur) => (cur === p ? null : p));
-  const tool = (active: boolean) => cn("rounded-lg p-2 transition-all duration-200 ease-out hover:bg-black/5 active:scale-[0.95] dark:hover:bg-white/10", active && "bg-[#007AFF]/10 text-[#007AFF]");
+  const tool = (active: boolean) => cn("rounded-lg p-2 transition-all duration-200 ease-out hover:bg-black/5 active:scale-[0.95] dark:hover:bg-white/10", active && "bg-[#007AFF]/10 text-[#0066CC] dark:text-[#4DA3FF]");
 
   return (
     <Modal open onClose={onClose} wide title={note.mine ? "Nota" : `Nota de ${note.ownerName}`} subtitle={editable ? undefined : "Solo puedes ver esta nota"}>

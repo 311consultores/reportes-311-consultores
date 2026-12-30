@@ -38,7 +38,7 @@ export function CopyEditor({ id, value, onChange, max, rows = 6, placeholder }: 
   return (
     <div className="relative">
       <div className="flex items-center justify-between rounded-t-xl border border-b-0 border-black/10 bg-black/[0.03] px-2 py-1.5 dark:border-white/15 dark:bg-white/[0.05]">
-        <button type="button" aria-expanded={open} aria-label="Insertar un emoji" onClick={() => setOpen((v) => !v)} className={cn("inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm hover:bg-black/5 dark:hover:bg-white/10", open && "bg-[#007AFF]/10 text-[#007AFF]")}>
+        <button type="button" aria-expanded={open} aria-label="Insertar un emoji" onClick={() => setOpen((v) => !v)} className={cn("inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm hover:bg-black/5 dark:hover:bg-white/10", open && "bg-[#007AFF]/10 text-[#0066CC] dark:text-[#4DA3FF]")}>
           <Smile size={16} /> Emojis
         </button>
         <span className={cn("text-xs", value.length > max ? "text-destructive" : "text-zinc-500")}>{value.length} / {max}</span>

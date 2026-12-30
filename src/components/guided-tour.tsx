@@ -86,7 +86,7 @@ export function GuidedTour({ steps, open, onClose, onFinish }: { steps: TourStep
       <div className="absolute inset-0" onClick={(e) => e.stopPropagation()} />
       <div className="pointer-events-none absolute rounded-2xl ring-4 ring-[#007AFF] transition-all duration-300" style={{ ...hole, boxShadow: "0 0 0 9999px rgba(0,0,0,.6)" }} />
       <div className="absolute rounded-2xl bg-white p-4 text-[#1d1d1f] shadow-2xl dark:bg-zinc-900 dark:text-zinc-100" style={{ top, left, width: TW }}>
-        <p className="text-[11px] font-bold uppercase tracking-wide text-[#007AFF]">Paso {i + 1} de {visible.length}</p>
+        <p className="text-[11px] font-bold uppercase tracking-wide text-[#0066CC] dark:text-[#4DA3FF]">Paso {i + 1} de {visible.length}</p>
         <h3 className="mt-0.5 text-base font-semibold">{step.title}</h3>
         <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">{step.text}</p>
         <div className="mt-3 flex items-center justify-between gap-2">

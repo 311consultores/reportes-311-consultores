@@ -124,7 +124,7 @@ export function ClientCard({ client: c, isAdmin, readOnly = false, others, canRe
                   <span className="font-medium">{p.projectName}<span className="meta ml-2 font-normal">{p.responsible ? `Responsable: ${p.responsible}` : "Sin responsable"}</span></span>
                   <span className="meta ml-auto truncate">{p.projectEmails ? p.projectEmails.replaceAll(",", ", ") : "Sin correos propios"}</span>
                   {!readOnly && (
-                    <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-[#007AFF] hover:opacity-70" onClick={() => setEditing(p.id)}>
+                    <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-[#0066CC] dark:text-[#4DA3FF] hover:opacity-70" onClick={() => setEditing(p.id)}>
                       <Pencil size={13} /> Editar
                     </button>
                   )}

@@ -2,6 +2,16 @@
 export type ChangeEntry = { id: string; date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangeEntry[] = [
+  { id: "e38", date: "2026-12-31", title: "Accesibilidad y ayuda en cada pantalla", items: [
+    "Botón «?» arriba a la derecha en cada pantalla: explica para qué sirve, cómo se usa y trae un consejo. Desde ahí también puedes repetir el recorrido de bienvenida y descargar el manual de tu perfil en PDF.",
+    "Recorrido de bienvenida la primera vez que entras al Inicio: te muestra tu menú, el buscador y la ayuda según tu rol.",
+    "Más ayudas con «?» en los porcentajes de Finanzas y en los indicadores de Desempeño; funcionan también al tocar en celular.",
+    "Nuevo en «Mi perfil › Apariencia»: texto grande, que se guarda en tu cuenta.",
+    "Mejor contraste de textos secundarios, enlaces y botones azules (modo claro y oscuro).",
+    "Las ventanas emergentes mantienen el foco dentro de ellas y, al cerrarse, regresan al botón que las abrió.",
+    "En celular y tabletas, botones y campos con zona de toque más cómoda.",
+    "Mensajes de error más claros: dicen qué pasó y qué hacer.",
+  ] },
   { id: "e37", date: "2026-12-30", title: "Consistencia visual: colores, avisos, vacíos y deshacer", items: [
     "Los estatus usan una sola regla de color en todo el sistema (azul = en proceso, ámbar = pendiente o por revisar, verde = terminado, aprobado o pagado, rojo = vencido o rechazado, gris = borrador o cancelado) y todas las etiquetas tienen la misma forma y tamaño (reportes, facturas, revisiones, reembolsos, registros, documentos, préstamos y nómina).",
     "Botones con jerarquía clara: azul lleno solo para la acción principal; los botones de filtrar y de crear documentos pasaron a contorno. Los botones de aprobar, rechazar, activar y desactivar ahora se desactivan y dicen «Procesando…» mientras trabajan, para evitar el doble clic.",

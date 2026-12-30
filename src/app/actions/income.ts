@@ -81,7 +81,7 @@ export async function createDirectIncome(_p: State, fd: FormData): Promise<State
 /** Anula un ingreso directo (con motivo): el dinero sale otra vez de la caja y el registro se conserva marcado como anulado. */
 export async function voidDirectIncome(id: string, reason: string): Promise<{ error?: string }> {
   const user = await requireUser(["ADMIN"]);
-  if (reason.trim().length < 3) return { error: "Escribe el motivo" };
+  if (reason.trim().length < 3) return { error: "Escribe el motivo (mínimo 3 caracteres); queda registrado en el historial." };
   let box: Box | undefined;
   try {
     await prisma.$transaction(async (tx) => {

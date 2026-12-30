@@ -124,7 +124,7 @@ export async function approveRegistration(_p: State, fd: FormData): Promise<Stat
   const id = z.string().uuid().safeParse(fd.get("id"));
   if (!id.success) return { error: "Registro no válido" };
   const reg = await prisma.clientRegistration.findUnique({ where: { id: id.data } });
-  if (!reg || reg.status !== "PENDIENTE") return { error: "Este registro ya fue atendido" };
+  if (!reg || reg.status !== "PENDIENTE") return { error: "Este registro ya fue atendido por otra persona. Recarga la pantalla para ver su estado." };
 
   const parsed = parseClientData(fd);
   if (!parsed.ok) return { error: parsed.error };
@@ -178,7 +178,7 @@ export async function approveRegistration(_p: State, fd: FormData): Promise<Stat
 export async function rejectRegistration(registrationId: string, reason: string): Promise<State> {
   const user = await requireUser(["ADMIN", "EDITOR"]);
   const reg = await prisma.clientRegistration.findUnique({ where: { id: registrationId } });
-  if (!reg || reg.status !== "PENDIENTE") return { error: "Este registro ya fue atendido" };
+  if (!reg || reg.status !== "PENDIENTE") return { error: "Este registro ya fue atendido por otra persona. Recarga la pantalla para ver su estado." };
   await prisma.clientRegistration.update({
     where: { id: reg.id },
     data: {

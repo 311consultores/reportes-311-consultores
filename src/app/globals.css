@@ -23,12 +23,14 @@
     --input: 0 0% 0% / 0.1;
     --ring: 211 100% 50%;
     --radius: 1rem;
+    --zinc-500: 88 88 98; /* texto secundario: contraste ≥ 5.9 sobre blanco y gris claro */
     color-scheme: light;
   }
 
   /* Oscuro: automático según el sistema, salvo que el usuario fije data-theme="light" o "dark" en <html> */
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
+      --zinc-500: 161 161 170;
       --background: 0 0% 0%;
       --foreground: 240 5% 96%;
       --card: 240 4% 12%; /* #1C1C1E */
@@ -46,6 +48,7 @@
     }
   }
   :root[data-theme="dark"] {
+    --zinc-500: 161 161 170;
     --background: 0 0% 0%;
     --foreground: 240 5% 96%;
     --card: 240 4% 12%;
@@ -91,7 +94,7 @@
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-all duration-200 ease-out active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
   }
   .btn {
-    @apply bg-[#007AFF] text-white shadow-sm hover:bg-[#0A84FF];
+    @apply bg-[#0066CC] text-white shadow-sm hover:bg-[#0058B3];
   }
   .btn-outline {
     @apply glass text-zinc-900 shadow-sm hover:bg-black/5 dark:text-zinc-100 dark:hover:bg-white/10;
@@ -100,7 +103,7 @@
     @apply bg-[#FF3B30] text-white shadow-sm hover:bg-[#FF4F44];
   }
   .input {
-    @apply w-full rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm text-zinc-900 outline-none transition-all duration-200 ease-out placeholder:text-zinc-400 focus:border-[#007AFF] focus:ring-4 focus:ring-[#007AFF]/20 disabled:opacity-50 dark:border-white/10 dark:bg-[#1C1C1E] dark:text-zinc-100;
+    @apply w-full rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm text-zinc-900 outline-none transition-all duration-200 ease-out placeholder:text-zinc-500 focus:border-[#007AFF] focus:ring-4 focus:ring-[#007AFF]/20 disabled:opacity-50 dark:border-white/10 dark:bg-[#1C1C1E] dark:text-zinc-100;
   }
   .label {
     @apply mb-1.5 block text-sm font-medium text-zinc-500 dark:text-zinc-400;
@@ -115,7 +118,7 @@
     @apply px-5 py-4 text-sm;
   }
   .link {
-    @apply font-medium text-[#007AFF] hover:underline;
+    @apply font-medium text-[#0066CC] underline-offset-2 hover:underline dark:text-[#4DA3FF];
   }
   .meta {
     @apply text-sm text-zinc-500;
@@ -177,4 +180,16 @@ html[data-density="compact"] main table[data-tid] td { font-size: 0.8125rem; }
   table[data-tid][data-cards] td:first-child { display: block; text-align: left; font-weight: 600; font-size: 1rem; }
   table[data-tid][data-cards] td[colspan] { display: block; text-align: center; }
   td.tbl-cut { white-space: normal; overflow: visible; max-width: none; }
+}
+
+/* Accesibilidad (Evolutivo 38) */
+/* Texto grande: se activa desde «Mi perfil › Apariencia». Todo el portal usa rem, así que escala completo. */
+html[data-text="large"] { font-size: 112.5%; }
+/* Pantallas táctiles: zonas de toque de al menos 44 px */
+@media (pointer: coarse) {
+  .btn, .btn-outline, .btn-danger { min-height: 44px; }
+  .input { min-height: 44px; }
+  /* Los «?» de ayuda son chicos: se amplía su zona de toque sin cambiar cómo se ven */
+  button[aria-expanded][aria-label^="¿Qué"]::after { content: ""; position: absolute; inset: -12px; }
+  [data-tid] td button, [data-tid] td a { padding-top: 0.25rem; padding-bottom: 0.25rem; }
 }

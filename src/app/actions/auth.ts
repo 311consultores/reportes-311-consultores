@@ -47,7 +47,7 @@ export async function login(_prev: State, formData: FormData) {
     const ok = user?.active && (await bcrypt.compare(parsed.data.password, user.passwordHash));
     if (!user || !ok) {
       keys.forEach(recordFailure);
-      return { error: "Correo o contraseña incorrectos" };
+      return { error: "Correo o contraseña incorrectos. Revisa que estén bien escritos o usa la opción para recuperar tu contraseña." };
     }
 
     keys.forEach(clearFailures);

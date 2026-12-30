@@ -109,7 +109,7 @@ export default async function ReportsPage({
                   <th key={c.key} className="th" aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}>
                     <Link
                       href={qs({ sort: c.key, dir: next })}
-                      className={`inline-flex items-center gap-1 transition-colors duration-200 hover:text-zinc-900 dark:hover:text-zinc-100 ${active ? "text-[#007AFF]" : ""}`}
+                      className={`inline-flex items-center gap-1 transition-colors duration-200 hover:text-zinc-900 dark:hover:text-zinc-100 ${active ? "text-[#0066CC] dark:text-[#4DA3FF]" : ""}`}
                     >
                       {c.label}
                       <Icon size={13} className={active ? "" : "opacity-50"} />
